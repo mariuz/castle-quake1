@@ -370,7 +370,7 @@ Proposals from the work on Phase 18: the limits its items were finished with, wh
   - Decals lie on the world only: a shot at a door leaves nothing. Trace against the brush entities too and move a mark with the one it is on.
 - [x] **Effect Particles That Start in a Wall**:
   - A particle made at an impact point can begin inside the surface and fly through it. Start it a little off the surface along the impact's normal.
-- [ ] **The Check of the Lit Models**:
+- [x] **The Check of the Lit Models**:
   - The `video` scenario's count of lit models became "at least one" when culled models stopped being lit. Stand in view of an item and a monster so the check sees models other than the weapon take the light.
 
 **Performance**
@@ -390,7 +390,7 @@ Proposals from the work on Phase 18: the limits its items were finished with, wh
   - A soft dark spot under monsters and items in the lightmap mode (`r_shadows`), which has no shadow maps: the decals' quad on the floor under the model.
 - [ ] **Graphics Options in the Menu**:
   - `r_modellight`, `r_decals`, `r_waterwarp` and `r_effectinfo` are console commands only. Add them to the Options menu and save them like the other video options.
-- [ ] **Console Completion**:
+- [x] **Console Completion**:
   - Tab completes a command from the settings table and the view's own table (the tables have every name), and shows the matches when there are several.
 - [ ] **Smooth Lightstyles**:
   - Flickering and pulsing lights step ten times a second. Blend between two steps (`r_lerplightstyles`), as later engines do.

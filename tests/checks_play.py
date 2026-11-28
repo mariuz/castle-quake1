@@ -35,6 +35,19 @@ def check_photo(logs):
     result = common_checks(logs, 'play') + common_checks(logs, 'pdemo')
     log = logs['play']
     result.append(('Photo mode on' in log and 'Photo mode off' in log, 'photo mode goes on and off'))
+    # Tab in the console: one name, several with a common start, none, a
+    # line that has arguments already
+    done = re.findall(r'Completion of "(.*?)": "(.*?)" \((\d+) of (\d+) names\)', log)
+    result.append((done == [('r_mo', 'r_modellight ', '1', done[0][3]), ('rec', 'record', '3', done[0][3]),
+                            ('nosuch', 'nosuch', '0', done[0][3]), ('fov 9', 'fov 9', '0', done[0][3])]
+                   if done else False,
+                   'Tab completes a command, the common start of several, nothing else (%s)'
+                   % ', '.join('%s > %s' % d[:2] for d in done)))
+    result.append((bool(done) and int(done[0][3]) >= 50, 'from the settings table and the play view\'s (%s names)'
+                   % (done[0][3] if done else 0)))
+    other = re.findall(r'Completion of "(.*?)": "(.*?)" \((\d+) of', logs['pdemo'])
+    result.append((other == [('photo_sh', 'photo_shot ', '1')], 'and in a demo\'s console (%s)'
+                   % ', '.join('%s > %s' % d[:2] for d in other)))
     times = [float(t) for t in re.findall(r'Photo: Level time ([\d.]+)', log)]
     result.append((len(times) == 2 and times[0] == times[1],
                    'the game stands still in photo mode (level time %s)' % ' -> '.join('%.2f' % t for t in times)))

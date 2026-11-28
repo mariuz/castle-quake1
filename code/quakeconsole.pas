@@ -8,7 +8,7 @@ interface
 uses
   SysUtils, Classes, Math,
   CastleVectors, CastleUIControls, CastleControls, CastleKeysMouse, CastleColors,
-  CastleRectangles, CastleGLUtils, CastleWindow, CastleComponentSerialize, GameTranslate;
+  CastleRectangles, CastleGLUtils, CastleWindow, CastleComponentSerialize, CastleLog, GameTranslate, QuakeComplete;
 
 type
   TConsoleCommandEvent = procedure(const Cmd, Args: String) of object;
@@ -27,6 +27,7 @@ type
     FDesign: TCastleUserInterface;
     FPanel: TCastleUserInterface;
     FOutputLabel, FPromptLabel: TCastleLabel;
+    FNames: TStringList;
     procedure SyncDesign;
   public
     constructor Create(AOwner: TComponent); override;
@@ -38,6 +39,13 @@ type
 
     { Add text line to console buffer }
     procedure Print(const S: String);
+
+    { The names Tab completes: a view adds the settings commands and its own }
+    procedure AddCompletionNames(const Names: array of String);
+    { What Tab makes of the input line: the command when one name starts
+      with it (and a space), the longest common start of several (which are
+      printed), the line itself otherwise or once it has arguments }
+    function Complete(const Input: String): String;
 
     function Press(const Event: TInputPressRelease): Boolean; override;
     procedure Update(const SecondsPassed: Single; var HandleInput: Boolean); override;
@@ -55,6 +63,9 @@ begin
   FIsOpen := False;
   FLines := TStringList.Create;
   FHistory := TStringList.Create;
+  FNames := TStringList.Create;
+  FNames.Sorted := True;
+  FNames.Duplicates := dupIgnore;
   FHistoryIndex := -1;
   FInputText := '';
   FHeightFraction := 0.45;
@@ -73,6 +84,7 @@ destructor TQuakeConsole.Destroy;
 begin
   FLines.Free;
   FHistory.Free;
+  FNames.Free;
   inherited Destroy;
 end;
 
@@ -101,6 +113,46 @@ begin
   FLines.Add(S);
   while FLines.Count > 100 do
     FLines.Delete(0);
+end;
+
+procedure TQuakeConsole.AddCompletionNames(const Names: array of String);
+var
+  I: Integer;
+begin
+  for I := 0 to High(Names) do
+    if Names[I] <> '' then
+      FNames.Add(LowerCase(Names[I]));
+end;
+
+function TQuakeConsole.Complete(const Input: String): String;
+var
+  Matches: TStringList;
+  Line: String;
+  I: Integer;
+begin
+  Matches := TStringList.Create;
+  try
+    Result := CompleteName(Input, FNames, Matches);
+    { Several: shown, a few to a line }
+    if Matches.Count > 1 then
+    begin
+      Line := '';
+      for I := 0 to Matches.Count - 1 do
+      begin
+        if Length(Line) + Length(Matches[I]) > 76 then
+        begin
+          Print(Line);
+          Line := '';
+        end;
+        Line := Line + '  ' + Matches[I];
+      end;
+      Print(Line);
+    end;
+    WritelnLog('QuakeConsole', 'Completion of "%s": "%s" (%d of %d names)', [Input, Result, Matches.Count,
+      FNames.Count]);
+  finally
+    Matches.Free;
+  end;
 end;
 
 function TQuakeConsole.Press(const Event: TInputPressRelease): Boolean;
@@ -150,6 +202,12 @@ begin
       if Assigned(FOnCommand) then
         FOnCommand(Cmd, Args);
     end;
+    Exit(True);
+  end;
+
+  if Event.IsKey(keyTab) then
+  begin
+    FInputText := Complete(FInputText);
     Exit(True);
   end;
 

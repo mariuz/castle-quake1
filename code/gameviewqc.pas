@@ -248,6 +248,8 @@ begin
   begin
     FConsole := TQuakeConsole.Create(Self);
     FConsole.OnCommand := @HandleConsoleCommand;
+    FConsole.AddCompletionNames(SettingsCommandNames);
+    FConsole.AddCompletionNames(['map', 'warp', 'god', 'give', 'effect', 'profile', 'help']);
     InsertFront(FConsole);
   end;
 
@@ -1163,6 +1165,8 @@ begin
       LogEdicts
     else if Action = 'CMD' then
       RunQcCommand(Param)
+    else if (Action = 'TAB') and (FConsole <> nil) then
+      FConsole.Complete(Param)
     else if Action = 'O' then
       SaveGameSlot(Param)
     else if Action = 'L' then

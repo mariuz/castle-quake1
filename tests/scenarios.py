@@ -95,6 +95,10 @@ def run_scenario(exe, out_dir, scenario):
 JOINED = 'WL: connected from ,WL: connected from ,'
 LEFT = 'WL:) left,'
 
+# E1M1, looking at the room behind the first door: its items and monsters
+# take the level's light (the last r_modellight line of the log)
+LIT_SPOT = 'G:-450;80;-768,A:180,W:0.5,CMD:r_modellight,'
+
 SCENARIOS = [
     Scenario('e1m1_finish', [('finish', ['--autotest', 'e1m1', '{out}/finish', '--demo',
                                          'W:0.5,Y,S,V:1;0;0,W:1.5,V:0;0;0,W:0.3,S,G:1312;-230;-544,W:1.5,S,'
@@ -114,7 +118,7 @@ SCENARIOS = [
     # of 0.1 s and glide between them (r_lerpmove)
     Scenario('quakec', [('qc', ['--autotest', 'qc:e1m1', '{out}/qc', '--demo', 'W:1,E,S,Q'], 0),
                         ('qcglide', ['--autotest', 'qc:e1m1', '{out}/qcglide', '--demo',
-                                     'W:1,Y,X,W:1,X,W:2,S,W:0.05,S,W:0.05,S,CMD:profile,CMD:help,CMD:god,'
+                                     'W:1,Y,X,W:1,X,W:2,S,W:0.05,S,W:0.05,S,CMD:profile,CMD:help,CMD:god,TAB:prof,'
                                      'CMD:map nosuchmap,CMD:map e1m2,W:1,S,Q'], 0),
                         # the same fight recorded and played back: the demo
                         # carries the step flag and the monsters glide there too
@@ -282,10 +286,11 @@ SCENARIOS = [
     Scenario('photo', [('play', ['--autotest', 'e1m1', '{out}/play', '--demo',
                                  'W:0.5,Y,S,CMD:photo 1,M:-60,T:25,P:-10,W:2,S,CMD:photo_effect dof,'
                                  'CMD:photo_shot,CMD:photo_effect gray,CMD:photo_fov 60,CMD:photo_scale 1,'
-                                 'W:0.2,CMD:photo_shot,CMD:photo 0,W:0.3,S,CMD:help,CMD:nosuch,Q'], 0),
+                                 'W:0.2,CMD:photo_shot,CMD:photo 0,W:0.3,S,CMD:help,CMD:nosuch,TAB:r_mo,TAB:rec,'
+                                 'TAB:nosuch,TAB:fov 9,Q'], 0),
                        ('pdemo', ['--autotest', 'demo1.dem', '{out}/pdemo', '--demo',
                                   'W:3,S,CMD:photo 1,M:-40,CMD:photo_effect vignette,W:1,CMD:photo_shot,S,'
-                                  'CMD:photo 0,CMD:help,CMD:fov,CMD:nosuch 1,W:1,S,Q'], 0)],
+                                  'CMD:photo 0,CMD:help,CMD:fov,CMD:nosuch 1,TAB:photo_sh,W:1,S,Q'], 0)],
              check_photo, [], frame_checks=frames_photo),
     # LAN discovery: a host answers the search of another process, which
     # joins the game it found
@@ -359,13 +364,15 @@ SCENARIOS = [
                                   'W:1,Y,G:550;-318;-920,W:0.6,S,G:480;46;-352,W:0.4,CMD:r_waterwarp 0,'
                                   'G:550;-318;-920,W:0.6,S,Q'], 0),
                        # the models take the light of the level, a shot lights
-                       # the weapon, r_modellight 0 is full bright again
+                       # the weapon, r_modellight 0 is full bright again; then
+                       # from a spot with items and monsters in view (culled
+                       # models are not lit)
                        ('mlight', ['--autotest', 'e1m1', '{out}/mlight', '--demo',
                                    'W:1,CMD:r_modellight,X,W:0.4,CMD:r_modellight,CMD:r_modellight 0,W:0.5,'
                                    'CMD:r_modellight,P:-35,X,W:0.5,CMD:r_decals,S,CMD:r_decals 0,X,W:0.5,'
-                                   'CMD:r_decals,Q'], 0),
+                                   'CMD:r_decals,CMD:r_modellight 1,Y,' + LIT_SPOT + 'Q'], 0),
                        ('mlqc', ['--autotest', 'qc:e1m1', '{out}/mlqc', '--demo',
-                                 'W:1,CMD:r_modellight,P:-35,X,W:0.5,CMD:r_decals,S,Q'], 0),
+                                 'W:1,CMD:r_modellight,P:-35,X,W:0.5,CMD:r_decals,S,Y,' + LIT_SPOT + 'Q'], 0),
                        ('mldemo', ['--autotest', 'demo1.dem', '{out}/mldemo', '--demo',
                                    'W:3,CMD:r_modellight,S,Q'], 0),
                        ('wqc', ['--autotest', 'qc:e1m1', '{out}/wqc', '--demo',

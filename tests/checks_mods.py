@@ -214,6 +214,8 @@ def check_quakec(logs):
     result.append((bool(m) and int(m[-1][0]) > 100 and float(m[-1][1]) < int(m[-1][2]) / 4,
                    'the area grid keeps the entity traces short (%s)'
                    % ('%s traces, %s of %s edicts each' % m[-1] if m else 'no line')))
+    result.append(('Completion of "prof": "profile " (1 of ' in logs['qcglide'],
+                   'Tab completes a command of the QuakeC view\'s console'))
     return result
 
 
@@ -408,12 +410,16 @@ def check_video(logs):
     result += common_checks(logs, 'mlight') + common_checks(logs, 'mlqc') + common_checks(logs, 'mldemo')
     lit_re = r'r_modellight (\d) \((\d+) models lit, (\d+) by dynamic lights, mean ([\d.]+)\)'
     lit = re.findall(lit_re, logs['mlight'])
-    result.append((len(lit) == 4 and int(lit[0][1]) >= 1 and 0.2 < float(lit[0][3]) < 0.95,
-                   'the models take the light of the level (%s)'
+    result.append((len(lit) == 6 and int(lit[0][1]) >= 1 and 0.2 < float(lit[0][3]) < 0.95,
+                   'the weapon takes the light of the level (%s)'
                    % ('%s models, mean %s' % (lit[0][1], lit[0][3]) if lit else 'no line')))
-    result.append((len(lit) == 4 and lit[0][2] == '0' and int(lit[1][2]) >= 1,
+    # More than the weapon: the items and monsters in view of the spot
+    result.append((len(lit) == 6 and int(lit[5][1]) >= 10 and 0.2 < float(lit[5][3]) < 0.95,
+                   'and the items and monsters in view (%s)'
+                   % ('%s models, mean %s' % (lit[5][1], lit[5][3]) if len(lit) == 6 else 'no line')))
+    result.append((len(lit) == 6 and lit[0][2] == '0' and int(lit[1][2]) >= 1,
                    'a shot lights the models near it'))
-    result.append((len(lit) == 4 and lit[3][0] == '0' and float(lit[3][3]) == 1.0,
+    result.append((len(lit) == 6 and lit[3][0] == '0' and float(lit[3][3]) == 1.0,
                    'r_modellight 0 draws them full bright'))
     marks = re.findall(r'r_decals (\d) \((\d+) decals, (\d+) made\)', logs['mlight'])
     result.append((len(marks) == 3 and int(marks[0][1]) >= 3 and marks[2][2] == marks[0][2],
@@ -424,8 +430,8 @@ def check_video(logs):
                    'and in QuakeC mode (%s)' % (marks[0][1] if marks else 'no line')))
     for name, what in (('mlqc', 'QuakeC mode'), ('mldemo', 'a demo')):
         other = re.findall(lit_re, logs[name])
-        result.append((len(other) == 1 and int(other[0][1]) >= 1 and 0.2 < float(other[0][3]) < 0.95,
-                       'and in %s (%s)' % (what, 'mean %s' % other[0][3] if other else 'no line')))
+        result.append((len(other) >= 1 and int(other[-1][1]) >= 10 and 0.2 < float(other[-1][3]) < 0.95,
+                       'and in %s (%s)' % (what, '%s models, mean %s' % other[-1][1::2] if other else 'no line')))
     play = re.findall(r'Underwater view (on|off) \(play\)', logs['wplay'])
     result.append((play == ['on', 'off'],
                    'the play view waves under water, once: not with r_waterwarp 0 (%s)' % ', '.join(play)))

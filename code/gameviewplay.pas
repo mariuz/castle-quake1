@@ -321,6 +321,9 @@ begin
   begin
     FConsole := TQuakeConsole.Create(Self);
     FConsole.OnCommand := @HandleConsoleCommand;
+    FConsole.AddCompletionNames(SettingsCommandNames);
+    FConsole.AddCompletionNames(PlayCommandNames);
+    FConsole.AddCompletionNames(['help']);
     InsertFront(FConsole);
   end;
 
@@ -1017,6 +1020,12 @@ begin
   if Action = 'N' then { N:0 draws the whole world (r_novis 1), N:1 only the PVS }
   begin
     WorldPvsCulling := Param <> '0';
+    Inc(FDemoIndex);
+  end else
+  if Action = 'TAB' then { What Tab makes of a console line: TAB:r_mo }
+  begin
+    if FConsole <> nil then
+      FConsole.Complete(Param);
     Inc(FDemoIndex);
   end else
   if Action = 'CMD' then { Run a console command: CMD:fov 110 }

@@ -284,6 +284,11 @@ begin
     begin
       RunConsoleCommand(Param);
     end else
+    if Action = 'TAB' then { What Tab makes of a console line }
+    begin
+      if FConsole <> nil then
+        FConsole.Complete(Param);
+    end else
     if (Action = 'SB') and NetMode then { Log the scoreboard (and show it a moment) }
       WritelnLog('GameViewDemo', 'Scoreboard: %s', [ScoreboardLog])
     else
