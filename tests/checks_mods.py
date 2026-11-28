@@ -216,6 +216,11 @@ def check_quakec(logs):
                    % ('%s traces, %s of %s edicts each' % m[-1] if m else 'no line')))
     result.append(('Completion of "prof": "profile " (1 of ' in logs['qcglide'],
                    'Tab completes a command of the QuakeC view\'s console'))
+    # The run of several seconds (and two levels): its last screenshot
+    shown = re.findall(r'Entity models: (\d+) shown, (\d+) looked up by name', logs['qcglide'])
+    result.append((bool(shown) and int(shown[-1][0]) > 1000 and int(shown[-1][1]) * 10 < int(shown[-1][0]),
+                   'an entity\'s model is looked up once, not every frame (%s)'
+                   % ('%s shown, %s lookups' % shown[-1] if shown else 'no line')))
     return result
 
 

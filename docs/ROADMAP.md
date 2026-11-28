@@ -380,7 +380,7 @@ Proposals from the work on Phase 18: the limits its items were finished with, wh
   - Every brush entity has its own atlas page, textures and lightmap shader (769 on `ad_tears`). Pack them into shared pages with one shader each, as the world's faces are.
 - [ ] **Fewer Shapes in View on Huge Maps**:
   - 8 500 shapes are drawn at the start of `ad_tears` (2 870 clusters, three shapes each). Merge the batches of small neighbouring clusters, or draw far clusters as one shape per texture.
-- [ ] **The Model of an Entity Looked Up Once**:
+- [x] **The Model of an Entity Looked Up Once**:
   - The entity renderer asks the model manager for each entity's model by name every frame (a lower-cased path, the pak's variant). Keep the model with the visual and ask again only when the name changes.
 
 **Features**

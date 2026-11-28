@@ -134,6 +134,7 @@ begin
            not TVector3.PerfectlyEquals(FVisuals[I].MoveFrom, FVisuals[I].MoveTo) then
           Inc(Gliding);
       WritelnLog('GameViewDemo', 'Entities gliding between steps: %d', [Gliding]);
+      WritelnLog('GameViewDemo', 'Entity models: %d shown, %d looked up by name', [FRenderer.Shown, FRenderer.Lookups]);
       if (EffectParticles <> nil) and (EffectParticles.Calls > 0) then
       begin
         WritelnLog('GameViewDemo', 'Effect messages: %d (svc_pointparticles, svc_trailparticles)', [FEffectMessages]);
