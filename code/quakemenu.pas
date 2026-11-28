@@ -24,7 +24,7 @@ type
   TQuakeMenu = class(TCastleUserInterface)
   private
     FSelectedIdx: Integer;
-    FSubMenu: (smMain, smEpisodes, smMultiplayer, smMaps, smDemos, smOptions, smControls, smShowcase,
+    FSubMenu: (smMain, smEpisodes, smMultiplayer, smMaps, smDemos, smOptions, smGraphics, smControls, smShowcase,
       smBrowser, smBrowserMap, smLoad, smSave, smLan);
     { Load / Save Game: what each item does (load:<slot>, save:<slot>, back),
       the thumbnail shown, a game running (Save Game offered) }
@@ -89,7 +89,8 @@ implementation
 
 uses
   GameTranslate,
-  StrUtils, CastleLog, QuakeRandomMap, QuakeCaptions, QuakeWorld, QuakeSaveGame, QuakeNet, QuakeRecords;
+  StrUtils, CastleLog, QuakeRandomMap, QuakeCaptions, QuakeWorld, QuakeSaveGame, QuakeNet, QuakeRecords,
+  QuakeModelLight, QuakeDecals;
 
 constructor TQuakeMenu.Create(AOwner: TComponent);
 begin
@@ -467,8 +468,18 @@ begin
           FItems.Add('Language: [Auto: ' + CurrentLanguageName + ']')
         else
           FItems.Add('Language: [' + LanguageName(LanguageSetting) + ']');
+        FItems.Add('Graphics');
         FItems.Add('Controls');
         FItems.Add('Back to Main Menu');
+      end;
+    smGraphics:
+      begin
+        { The console's r_modellight, r_decals, r_waterwarp and r_effectinfo }
+        FItems.Add('Light on Models: [' + BoolToStr(ModelLight, 'ON', 'OFF') + ']');
+        FItems.Add('Bullet Marks: [' + BoolToStr(DecalsEnabled, 'ON', 'OFF') + ']');
+        FItems.Add('Underwater Waves: [' + BoolToStr(WaterWarp, 'ON', 'OFF') + ']');
+        FItems.Add('Effects of Mods: [' + BoolToStr(ModEffects, 'ON', 'OFF') + ']');
+        FItems.Add('Back to Options');
       end;
     smControls:
       begin
@@ -741,7 +752,14 @@ begin
       begin
         FSubMenu := smOptions;
         RebuildMenuItems;
-        FSelectedIdx := 13;
+        FSelectedIdx := 20;
+        Exit;
+      end;
+    smGraphics:
+      begin
+        FSubMenu := smOptions;
+        RebuildMenuItems;
+        FSelectedIdx := 19;
         Exit;
       end;
     smBrowserMap:
@@ -1003,14 +1021,42 @@ begin
           end;
         19:
           begin
-            FSubMenu := smControls;
+            FSubMenu := smGraphics;
             RebuildMenuItems;
           end;
         20:
           begin
+            FSubMenu := smControls;
+            RebuildMenuItems;
+          end;
+        21:
+          begin
             FSubMenu := smMain;
             RebuildMenuItems;
           end;
+      end;
+    smGraphics:
+      begin
+        Selected := FSelectedIdx;
+        case FSelectedIdx of
+          0: ModelLight := not ModelLight;
+          1: DecalsEnabled := not DecalsEnabled;
+          2: WaterWarp := not WaterWarp;
+          3: ModEffects := not ModEffects;
+        end;
+        if FSelectedIdx >= 4 then
+        begin
+          FSubMenu := smOptions;
+          RebuildMenuItems;
+          FSelectedIdx := 19;
+        end else
+        begin
+          SaveVideoSettings;
+          WritelnLog('Menu', 'Graphics: light on models %d, marks %d, underwater waves %d, effects of mods %d',
+            [Ord(ModelLight), Ord(DecalsEnabled), Ord(WaterWarp), Ord(ModEffects)]);
+          RebuildMenuItems;
+          FSelectedIdx := Selected;
+        end;
       end;
     smControls:
       begin

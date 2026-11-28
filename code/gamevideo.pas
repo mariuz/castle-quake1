@@ -104,7 +104,7 @@ function ComparePvsImages(const A, B: TRGBImage; out Alone: Integer): Integer;
 implementation
 
 uses
-  CastleConfig, CastleLog, CastleUtils, QuakeCaptions, QuakeWorld;
+  CastleConfig, CastleLog, CastleUtils, QuakeCaptions, QuakeWorld, QuakeModelLight, QuakeDecals;
 
 function ComparePvsImages(const A, B: TRGBImage; out Alone: Integer): Integer;
 var
@@ -249,6 +249,11 @@ begin
   TextureSmooth := UserConfig.GetValue('video/texture_smooth', False);
   TextureAnisotropy := ValidAnisotropy(UserConfig.GetValue('video/anisotropy', 4));
   AntiAliasSamples := ValidAntiAlias(UserConfig.GetValue('video/fsaa', 1));
+  { Options > Graphics (the console's r_modellight, r_decals, r_waterwarp, r_effectinfo) }
+  ModelLight := UserConfig.GetValue('video/model_light', True);
+  DecalsEnabled := UserConfig.GetValue('video/decals', True);
+  WaterWarp := UserConfig.GetValue('video/water_warp', True);
+  ModEffects := UserConfig.GetValue('video/mod_effects', True);
   CaptionsEnabled := UserConfig.GetValue('access/captions', False);
   HighContrastHud := UserConfig.GetValue('access/hud_contrast', False);
   ReducedFlashes := UserConfig.GetValue('access/reduced_flashes', False);
@@ -279,6 +284,10 @@ begin
     UserConfig.SetDeleteValue('video/texture_smooth', TextureSmooth, False);
     UserConfig.SetDeleteValue('video/anisotropy', TextureAnisotropy, 4);
     UserConfig.SetDeleteValue('video/fsaa', AntiAliasSamples, 1);
+    UserConfig.SetDeleteValue('video/model_light', ModelLight, True);
+    UserConfig.SetDeleteValue('video/decals', DecalsEnabled, True);
+    UserConfig.SetDeleteValue('video/water_warp', WaterWarp, True);
+    UserConfig.SetDeleteValue('video/mod_effects', ModEffects, True);
     UserConfig.SetDeleteValue('access/captions', CaptionsEnabled, False);
     UserConfig.SetDeleteValue('access/hud_contrast', HighContrastHud, False);
     UserConfig.SetDeleteValue('access/reduced_flashes', ReducedFlashes, False);

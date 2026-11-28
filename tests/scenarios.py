@@ -376,7 +376,15 @@ SCENARIOS = [
                        ('mldemo', ['--autotest', 'demo1.dem', '{out}/mldemo', '--demo',
                                    'W:3,CMD:r_modellight,S,Q'], 0),
                        ('wqc', ['--autotest', 'qc:e1m1', '{out}/wqc', '--demo',
-                                'W:1,Y,G:550;-318;-920,W:0.6,S,Q'], 0)],
+                                'W:1,Y,G:550;-318;-920,W:0.6,S,Q'], 0),
+                       # Options > Graphics with a pad: the menu wraps upwards
+                       # to Options, then to Graphics; the light on models and
+                       # the marks go off, which the console then reports
+                       ('gfxmenu', ['--autotest', 'e1m1', '{out}/gfxmenu', '--demo',
+                                    'W:0.5,GB:start,W:0.5,' + 'GB:up,W:0.3,' * 3 + 'GB:south,W:0.5,' +
+                                    'GB:up,W:0.3,' * 3 + 'GB:south,W:0.5,S,GB:south,W:0.4,GB:down,W:0.3,'
+                                    'GB:south,W:0.4,S,GB:east,W:0.4,GB:east,W:0.4,GB:east,W:0.5,'
+                                    'CMD:r_modellight,CMD:r_decals,CMD:r_waterwarp,Q'], 0)],
              check_video, [], frame_checks=frames_video),
     # A mod's effectinfo.txt draws the shotgun's impacts in QuakeC mode
     # (and not with r_effectinfo 0)

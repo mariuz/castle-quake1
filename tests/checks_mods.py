@@ -437,6 +437,14 @@ def check_video(logs):
         other = re.findall(lit_re, logs[name])
         result.append((len(other) >= 1 and int(other[-1][1]) >= 10 and 0.2 < float(other[-1][3]) < 0.95,
                        'and in %s (%s)' % (what, '%s models, mean %s' % other[-1][1::2] if other else 'no line')))
+    menu = logs['gfxmenu']
+    result += common_checks(logs, 'gfxmenu')
+    result.append(('Graphics: light on models 0, marks 1, underwater waves 1, effects of mods 1' in menu and
+                   'Graphics: light on models 0, marks 0, underwater waves 1, effects of mods 1' in menu,
+                   'Options > Graphics turns the light on models and the marks off'))
+    result.append(('Console: r_modellight: r_modellight 0' in menu and 'Console: r_decals: r_decals 0' in menu and
+                   'Console: r_waterwarp: r_waterwarp 1' in menu,
+                   'which the console\'s commands report'))
     play = re.findall(r'Underwater view (on|off) \(play\)', logs['wplay'])
     result.append((play == ['on', 'off'],
                    'the play view waves under water, once: not with r_waterwarp 0 (%s)' % ', '.join(play)))
