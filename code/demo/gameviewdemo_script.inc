@@ -137,9 +137,10 @@ begin
       if (EffectParticles <> nil) and (EffectParticles.Calls > 0) then
       begin
         WritelnLog('GameViewDemo', 'Effect messages: %d (svc_pointparticles, svc_trailparticles)', [FEffectMessages]);
-        WritelnLog('GameViewDemo', 'Effect particles: %d drawn, %d made by %d effect calls, %d lights, %d hits of the world',
+        WritelnLog('GameViewDemo', 'Effect particles: %d drawn, %d made by %d effect calls, %d lights, %d hits of the world, ' +
+      '%d kept out of walls',
           [EffectParticles.Count, EffectParticles.Spawned, EffectParticles.Calls, EffectParticles.Lights,
-          EffectParticles.Bounces]);
+          EffectParticles.Bounces, EffectParticles.KeptOut]);
       end;
       if Spectate then
       begin

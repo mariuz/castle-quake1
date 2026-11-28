@@ -735,9 +735,10 @@ begin
     WritelnLog('GameViewQc', 'Entity traces: %d, %.1f entities tested each of %d edicts',
       [FGame.TraceCount, FGame.TraceTested / FGame.TraceCount, FGame.Progs.NumEdicts]);
   if (EffectParticles <> nil) and (EffectParticles.Calls > 0) then
-    WritelnLog('GameViewQc', 'Effect particles: %d drawn, %d made by %d effect calls, %d lights, %d hits of the world',
+    WritelnLog('GameViewQc', 'Effect particles: %d drawn, %d made by %d effect calls, %d lights, %d hits of the world, ' +
+      '%d kept out of walls',
       [EffectParticles.Count, EffectParticles.Spawned, EffectParticles.Calls, EffectParticles.Lights,
-      EffectParticles.Bounces]);
+      EffectParticles.Bounces, EffectParticles.KeptOut]);
 end;
 
 procedure TViewQc.ApplyStuffed;

@@ -413,7 +413,8 @@ const
 var
   Bsp: TQuakeBsp;
   Light: TVector4;
-  I: Integer;
+  I, InSolid: Integer;
+  Floor: TQuakeTrace;
   Info: TEffectInfo;
   Fx: TQuakeEffectParticles;
   Sec: PEffectSection;
@@ -499,6 +500,24 @@ begin
     CheckEquals(8, Fx.Count, 'which the floor takes');
     CheckEquals(0, Fx.Spawn(3, Vector3(480, 352, 60), Vector3(0, 0, 0), 1), 'a decal makes no particle');
     CheckEquals(2, Fx.Lights, 'but its light');
+    { An impact's effect half a unit inside the floor, its particles
+      jittered 24 units around: none starts in the solid }
+    Fx.Clear;
+    Fx.Info.Clear;
+    Fx.WorldBsp := Bsp;
+    Fx.Info.LoadFromText('effect wallpuff' + LineEnding + 'count 40' + LineEnding + 'type smoke' + LineEnding +
+      'originjitter 24 24 24' + LineEnding + 'time 5 5' + LineEnding + 'size 2 2' + LineEnding +
+      'alpha 256 256 0' + LineEnding);
+    Floor := Bsp.TraceHull(0, 0, TVector3.Zero, Vector3(480, 352, 60), Vector3(480, 352, -200));
+    Check((Floor.Fraction < 1) and (Bsp.PointContents(Floor.EndPos - Vector3(0, 0, 0.5)) = -2),
+      'half a unit under the floor is solid');
+    CheckEquals(40, Fx.Spawn(1, Floor.EndPos - Vector3(0, 0, 0.5), Vector3(0, 0, 0), 1), 'forty puffs of smoke');
+    InSolid := 0;
+    for I := 0 to Fx.Count - 1 do
+      if Bsp.PointContents(Fx.ParticleOrigin(I)) = -2 then
+        Inc(InSolid);
+    Check((InSolid = 0) and (Fx.KeptOut > 5), Format('none starts inside the floor (%d in solid, %d kept out)',
+      [InSolid, Fx.KeptOut]));
   finally
     Fx.Free;
     Bsp.Free;

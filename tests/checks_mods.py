@@ -312,7 +312,8 @@ def prepare_fxmod(out_dir):
     with open(os.path.join(d, 'effectinfo.txt'), 'w') as f:
         f.write('// test effects\n'
                 'effect TE_GUNSHOT\ncount 12\ntype spark\ncolor 0xffe060 0xff8020\nsize 1 2\n'
-                'alpha 200 256 128\nvelocityjitter 64 64 64\ngravity 1\nbounce 1.5\nstretchfactor 2\n'
+                'alpha 200 256 128\noriginjitter 6 6 6\nvelocityjitter 64 64 64\ngravity 1\nbounce 1.5\n'
+                'stretchfactor 2\n'
                 'lightradius 120\nlightradiusfade 400\nlightcolor 1 0.7 0.3\n\n'
                 'effect TE_TELEPORT\ncountabsolute 80\ntype alphastatic\ncolor 0x4080ff 0xffffff\n'
                 'size 2 4\nalpha 256 256 128\noriginjitter 16 16 28\nvelocityjitter 8 8 8\n')
@@ -347,6 +348,9 @@ def check_fxmod(logs):
     result.append((len(extra) == 2 and int(extra[-1][0]) >= 1 and int(extra[-1][1]) >= 1,
                    'its sparks bounce off the walls and the impact makes a light (%s)'
                    % ('%s lights, %s hits' % extra[-1] if extra else 'no line')))
+    kept = [int(x) for x in re.findall(r'hits of the world, (\d+) kept out of walls', on)]
+    result.append((len(kept) == 2 and kept[-1] >= 1,
+                   'sparks jittered behind the wall they hit start in front of it (%s kept out)' % kept))
     m = re.search(r'Effect "TE_TELEPORT" \(2\): (\d+) particles', on)
     result.append((m is not None and int(m.group(1)) == 80, 'TE_TELEPORT makes its 80 particles (%s)'
                    % (m.group(1) if m else 'none')))

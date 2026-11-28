@@ -55,9 +55,10 @@ type
     FSpawned: Int64;
     FCalls: Integer;
     FDrawnEmpty: Boolean;
-    FLights, FBounces: Integer;
+    FLights, FBounces, FKeptOut: Integer;
     procedure BuildScene(const Parent: TCastleTransform; const FontUrl: String);
     function Add: Integer;
+    function OpenOrigin(const QuakeOrg: TVector3): TVector3;
     procedure SpawnSection(const Sec: PEffectSection; const QuakeOrg, QuakeVel: TVector3);
   public
     OnPointInLiquid: TPointInLiquidFunc;
@@ -69,6 +70,8 @@ type
       under Parent. Returns the number of effects. }
     function Load(const Parent: TCastleTransform): Integer;
     procedure Clear;
+    { Where particle Index (0 .. Count - 1) is, in Quake's coordinates }
+    function ParticleOrigin(const Index: Integer): TVector3;
     { DP's CL_ParticleEffect: Count times the effect's count (plus its
       countabsolute) particles at QuakeOrg; returns how many }
     function Spawn(const Num: Integer; const QuakeOrg, QuakeVel: TVector3; const Count: Single): Integer;
@@ -89,6 +92,9 @@ type
       the world (bounce) since the start }
     property Lights: Integer read FLights;
     property Bounces: Integer read FBounces;
+    { Particles that would have started inside the world's solid and were
+      put in front of the surface }
+    property KeptOut: Integer read FKeptOut;
   end;
 
 var
@@ -268,6 +274,14 @@ begin
       [Result, FInfo.TotalSections, BoolToStr(FontUrl <> '', 'particle font "' + FontUrl + '"', 'default particle dot')]);
 end;
 
+function TQuakeEffectParticles.ParticleOrigin(const Index: Integer): TVector3;
+begin
+  if (Index >= 0) and (Index < FCount) then
+    Result := CgeToQuake(FItems[Index].Pos)
+  else
+    Result := TVector3.Zero;
+end;
+
 procedure TQuakeEffectParticles.Clear;
 begin
   FCount := 0;
@@ -286,12 +300,50 @@ begin
   Inc(FSpawned);
 end;
 
+{ An effect at an impact is at the surface, sometimes just inside it: the
+  nearest open point along an axis, up to 8 units away (the same point when
+  it is open, or when nothing near is). }
+function TQuakeEffectParticles.OpenOrigin(const QuakeOrg: TVector3): TVector3;
+const
+  ContentsSolid = -2;
+  Steps: array[0..3] of Single = (1, 2, 4, 8);
+var
+  S, Axis, Side: Integer;
+  P: TVector3;
+begin
+  Result := QuakeOrg;
+  if (WorldBsp = nil) or (WorldBsp.PointContents(QuakeOrg) <> ContentsSolid) then
+    Exit;
+  for S := 0 to High(Steps) do
+    for Axis := 0 to 2 do
+      for Side := 0 to 1 do
+      begin
+        P := QuakeOrg;
+        P.Data[Axis] := P.Data[Axis] + Steps[S] * (1 - 2 * Side);
+        if WorldBsp.PointContents(P) <> ContentsSolid then
+          Exit(P);
+      end;
+end;
+
 procedure TQuakeEffectParticles.SpawnSection(const Sec: PEffectSection; const QuakeOrg, QuakeVel: TVector3);
 var
   I: Integer;
   Org, Vel: TVector3;
+  Trace: TQuakeTrace;
 begin
   Org := QuakeOrg + Sec^.OriginOffset + Jitter(Sec^.OriginJitter);
+  { originoffset and originjitter can put a particle behind the surface
+    the effect is at: it starts a unit in front of where the way from the
+    effect meets the world }
+  if (WorldBsp <> nil) and not TVector3.PerfectlyEquals(Org, QuakeOrg) then
+  begin
+    Trace := WorldBsp.TraceHull(0, 0, TVector3.Zero, QuakeOrg, Org);
+    if (Trace.Fraction < 1) and not Trace.StartSolid then
+    begin
+      Org := Trace.EndPos + Trace.PlaneNormal;
+      Inc(FKeptOut);
+    end;
+  end;
   if (Sec^.Underwater or Sec^.NotUnderwater) and Assigned(OnPointInLiquid) then
     if OnPointInLiquid(Org) <> Sec^.Underwater then
       Exit;
@@ -362,15 +414,17 @@ var
   S, I, N: Integer;
   Before: Int64;
   Sec: PEffectSection;
+  Open: TVector3;
 begin
   Before := FSpawned;
   Inc(FCalls);
+  Open := OpenOrigin(QuakeOrg);
   for S := 0 to FInfo.SectionCount(Num) - 1 do
   begin
     Sec := FInfo.Section(Num, S);
     N := Min(RandomCount(Sec^.Count * Max(Count, 0) + Sec^.CountAbsolute), MaxParticlesPerCall);
     for I := 1 to N do
-      SpawnSection(Sec, QuakeOrg, QuakeVel);
+      SpawnSection(Sec, Open, QuakeVel);
     if EffectLight(Sec, QuakeOrg) then
       Inc(FLights);
     { type decal: a mark on the surface next to the effect, in the
