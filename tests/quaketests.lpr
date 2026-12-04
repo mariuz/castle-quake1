@@ -13,7 +13,7 @@ uses
   CastleKeysMouse, CastleConfig, CastleTransform, CastleGameControllers,
   QuakePak, QuakePalette, QuakeMdl, QuakeRecords, QuakeSprite, CastleScene, X3DNodes, QuakeBsp, QuakePhysics, QuakeProgs, QuakeSaveGame, QuakeDemo, GameInput, GameVideo, GameScreen, QuakeWebSocketRelay, CastleInternalSoundFile,
   QuakeRandomMap, QuakeCaptions, QuakeMapBrowser, GameTranslate, QuakeNet, Sockets, GameFontUi,
-  CastleUnicode, ZStream, StrUtils, QuakeEffectInfo, QuakeEffectParticles, QuakeQcGame, GameConsole, GameLogWatch, GameOptions, QuakeModelLight, QuakeLight, QuakeDecals, QuakeComplete;
+  CastleUnicode, ZStream, StrUtils, QuakeEffectInfo, QuakeEffectParticles, QuakeQcGame, GameConsole, GameLogWatch, GameOptions, QuakeModelLight, QuakeLight, QuakeDecals, QuakeComplete, CastleImages;
 
 var
   Checks, Failures: Integer;
@@ -716,6 +716,45 @@ begin
   finally
     D.Free;
     Bsp.Free;
+  end;
+end;
+
+procedure TestModelGlow;
+var
+  Mdl: TQuakeMdl;
+  Stream: TMemoryStream;
+  Glow: TCastleImage;
+  Scene: TCastleScene;
+  X, Y, Opaque: Integer;
+begin
+  { The soldier's skin has pixels of the palette's fullbright range: they
+    become an image of their own, and a second shape of the scene }
+  Stream := Pak.GetStream('progs/soldier.mdl');
+  Mdl := TQuakeMdl.Create('glowtest');
+  try
+    Check((Stream <> nil) and Mdl.LoadFromStream(Stream), 'soldier.mdl loads');
+    Check(Mdl.GlowSkinId(0) <> '', 'its skin has fullbright pixels');
+    CheckEqualsStr(Mdl.GlowSkinId(0), Mdl.GlowSkinId(0), 'the image is made once');
+    Glow := Palette.GetCachedImage(Mdl.GlowSkinId(0));
+    Check(Glow is TRGBAlphaImage, 'an image with alpha');
+    Opaque := 0;
+    if Glow is TRGBAlphaImage then
+      for Y := 0 to Glow.Height - 1 do
+        for X := 0 to Glow.Width - 1 do
+          if TRGBAlphaImage(Glow).PixelPtr(X, Y)^.W > 0 then
+            Inc(Opaque);
+    Check((Opaque > 100) and (Opaque < Glow.Width * Glow.Height div 2),
+      Format('only the fullbright pixels are in it (%d of %d)', [Opaque, Glow.Width * Glow.Height]));
+    CheckEqualsStr('', Mdl.GlowSkinId(7), 'no image for a skin the model does not have');
+    Scene := Mdl.CreateScene(0);
+    try
+      CheckEquals(2, Scene.Shapes.ShapesCount(False), 'the scene draws the model and its fullbright pixels');
+    finally
+      Scene.Free;
+    end;
+  finally
+    Mdl.Free;
+    Stream.Free;
   end;
 end;
 
@@ -2978,6 +3017,7 @@ begin
   TestModelLight;
   TestLightStyleLerp;
   TestDecals;
+  TestModelGlow;
   TestMd3;
   TestIqm;
   TestProgsStateRoundTrip;

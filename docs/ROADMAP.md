@@ -362,7 +362,7 @@ Proposals from a pass over the code after Phase 17: what costs frame time on the
 Proposals from the work on Phase 18: the limits its items were finished with, what the measurements on the largest maps still show, and what slowed the releases down.
 
 **Fixes**
-- [ ] **Fullbright Pixels on Lit Models**:
+- [x] **Fullbright Pixels on Lit Models**:
   - Models take the level's light since 0.3.77, including the skin pixels of the palette's fullbright range (224..255: eyes, flames on torches held by monsters, the lights of the enforcer). Keep those at full brightness with a mask in the skin's alpha channel, the way the world's textures do.
 - [ ] **Colored Dynamic Lights**:
   - The dynamic lights are white, so an effect's `lightcolor` only scales its radius. Give a light its color in the lightmap shader and on the models (a blue lightning flash, an orange explosion).

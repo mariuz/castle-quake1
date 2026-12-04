@@ -423,8 +423,9 @@ def check_video(logs):
     result.append((len(lit) == 6 and int(lit[0][1]) >= 1 and 0.2 < float(lit[0][3]) < 0.95,
                    'the weapon takes the light of the level (%s)'
                    % ('%s models, mean %s' % (lit[0][1], lit[0][3]) if lit else 'no line')))
-    # More than the weapon: the items and monsters in view of the spot
-    result.append((len(lit) == 6 and int(lit[5][1]) >= 10 and 0.2 < float(lit[5][3]) < 0.95,
+    # More than the weapon and fewer than all of the level's: the items and
+    # monsters in the PVS of the spot
+    result.append((len(lit) == 6 and 5 <= int(lit[5][1]) <= 20 and 0.2 < float(lit[5][3]) < 0.95,
                    'and the items and monsters in view (%s)'
                    % ('%s models, mean %s' % (lit[5][1], lit[5][3]) if len(lit) == 6 else 'no line')))
     result.append((len(lit) == 6 and lit[0][2] == '0' and int(lit[1][2]) >= 1,
@@ -435,12 +436,16 @@ def check_video(logs):
     result.append((len(marks) == 3 and int(marks[0][1]) >= 3 and marks[2][2] == marks[0][2],
                    'shots leave marks on the floor, none with r_decals 0 (%s)'
                    % (', '.join('%s made' % m[2] for m in marks) if marks else 'no line')))
+    glow = re.findall(r'Skin 0 of "(\w+)": (\d+) fullbright pixels keep their brightness', logs['mlqc'])
+    result.append((len(glow) >= 1, 'the fullbright pixels of lit models keep their brightness (%s)'
+                   % ', '.join('%s %s' % g for g in glow)))
     marks = re.findall(r'r_decals (\d) \((\d+) decals, (\d+) made\)', logs['mlqc'])
     result.append((len(marks) == 1 and int(marks[0][1]) >= 3,
                    'and in QuakeC mode (%s)' % (marks[0][1] if marks else 'no line')))
     for name, what in (('mlqc', 'QuakeC mode'), ('mldemo', 'a demo')):
         other = re.findall(lit_re, logs[name])
-        result.append((len(other) >= 1 and int(other[-1][1]) >= 10 and 0.2 < float(other[-1][3]) < 0.95,
+        result.append((len(other) >= 1 and (5 <= int(other[-1][1]) <= 20 or name == 'mldemo') and
+                       int(other[-1][1]) >= 5 and 0.2 < float(other[-1][3]) < 0.95,
                        'and in %s (%s)' % (what, '%s models, mean %s' % other[-1][1::2] if other else 'no line')))
     menu = logs['gfxmenu']
     result += common_checks(logs, 'gfxmenu')

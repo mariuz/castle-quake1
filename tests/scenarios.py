@@ -95,9 +95,10 @@ def run_scenario(exe, out_dir, scenario):
 JOINED = 'WL: connected from ,WL: connected from ,'
 LEFT = 'WL:) left,'
 
-# E1M1, looking at the room behind the first door: its items and monsters
-# take the level's light (the last r_modellight line of the log)
-LIT_SPOT = 'G:-450;80;-768,A:180,W:0.5,CMD:r_modellight,'
+# E1M1, a spot of the PVS budgets (inside the level: from outside it every
+# model would count) with an armor and a health box in view: the models in
+# its PVS take the level's light (the last r_modellight line of the log)
+LIT_SPOT = 'G:1392;-386;-824,A:75,W:0.5,CMD:r_modellight,'
 
 SCENARIOS = [
     Scenario('e1m1_finish', [('finish', ['--autotest', 'e1m1', '{out}/finish', '--demo',

@@ -64,6 +64,9 @@ type
     { The palette indices of each skin (the first frame of a skin group),
       for the skins in a player's colors }
     FSkinPixels: array of TBytes;
+    { The image of a skin's fullbright pixels alone ('-': it has none, '':
+      not looked at yet), by skin }
+    FSkinGlowIds: array of String;
     FTriangles: array of TMdlTriangle;
     FTexCoords: array of TMdlTexCoord;
     FFrames: TMdlFrameList;
@@ -90,6 +93,7 @@ type
 
     { The image id of a skin in Colors, made (and cached) when first asked for }
     function ColoredSkinId(const SkinIndex, Colors: Integer): String;
+    function GlowSkinId(const SkinIndex: Integer): String;
 
     { Set active animation frame on an existing scene }
     procedure ApplyFrame(const Scene: TCastleScene; const FrameIndex: Integer);
@@ -175,6 +179,10 @@ implementation
 
 uses
   QuakeModelLight;
+
+const
+  { The appearance of a model's fullbright pixels (CreateScene) }
+  GlowAppearanceName = 'QuakeModelGlow';
 
 type
   TMdlHeader = packed record
@@ -489,6 +497,44 @@ begin
     Colors and 15]);
 end;
 
+{ The pixels of a skin in the palette's fullbright range (224..254: eyes,
+  flames, the lights of a suit) as an image of their own, the rest
+  transparent: '' when the skin has none. A lit model draws it on top of
+  itself at full brightness, as the world's textures keep theirs. }
+function TQuakeMdl.GlowSkinId(const SkinIndex: Integer): String;
+var
+  Pixels: TBytes;
+  I, N: Integer;
+begin
+  Result := '';
+  if (SkinIndex < 0) or (SkinIndex >= Length(FSkinPixels)) or (Length(FSkinPixels[SkinIndex]) = 0) or
+     (Length(FSkinPixels[SkinIndex]) < FSkinWidth * FSkinHeight) or not Palette.HasPalette then
+    Exit;
+  if Length(FSkinGlowIds) <= SkinIndex then
+    SetLength(FSkinGlowIds, SkinIndex + 1);
+  if FSkinGlowIds[SkinIndex] = '-' then
+    Exit;
+  if FSkinGlowIds[SkinIndex] <> '' then
+    Exit(FSkinGlowIds[SkinIndex]);
+  { Index 255 is the transparent one of DecodeIndexed: the others become it }
+  Pixels := Copy(FSkinPixels[SkinIndex]);
+  N := 0;
+  for I := 0 to High(Pixels) do
+    if (Pixels[I] >= 224) and (Pixels[I] < 255) then
+      Inc(N)
+    else
+      Pixels[I] := 255;
+  if N = 0 then
+  begin
+    FSkinGlowIds[SkinIndex] := '-';
+    Exit;
+  end;
+  Result := FSkinImageIds[SkinIndex] + '_glow';
+  Palette.CacheImage(Result, Palette.DecodeIndexed(@Pixels[0], FSkinWidth, FSkinHeight, 255));
+  FSkinGlowIds[SkinIndex] := Result;
+  WritelnLog('QuakeMdl', 'Skin %d of "%s": %d fullbright pixels keep their brightness', [SkinIndex, FModelName, N]);
+end;
+
 function TQuakeMdl.CreateScene(const SkinIndex: Integer; const Colors: Integer): TCastleScene;
 var
   Root: TX3DRootNode;
@@ -500,7 +546,10 @@ var
   UnlitMat: TUnlitMaterialNode;
   TexNode: TImageTextureNode;
   TexProps: TTexturePropertiesNode;
-  SkinId: String;
+  SkinId, GlowId: String;
+  GlowApp: TAppearanceNode;
+  GlowMat: TUnlitMaterialNode;
+  GlowShape: TShapeNode;
   NormalNode: TNormalNode;
   FlatNormals: TVector3List;
   I: Integer;
@@ -565,6 +614,33 @@ begin
   Shape.Geometry := Geom;
   Shape.Appearance := App;
   Root.AddChildren(Shape);
+
+  { The skin's fullbright pixels once more, not tinted: the same geometry
+    (so every pose follows) with the image of those pixels alone, blended
+    so it is drawn after the model itself, at the same depth }
+  if SkinId <> '' then
+    GlowId := GlowSkinId(EnsureRange(SkinIndex, 0, FSkinImageIds.Count - 1))
+  else
+    GlowId := '';
+  if (GlowId <> '') and not ModelIsFullBright(FModelName) then
+  begin
+    GlowApp := TAppearanceNode.Create;
+    GlowApp.X3DName := GlowAppearanceName;
+    GlowMat := TUnlitMaterialNode.Create;
+    GlowMat.EmissiveColor := Vector3(1, 1, 1);
+    GlowApp.Material := GlowMat;
+    GlowApp.AlphaMode := amBlend;
+    TexProps := TTexturePropertiesNode.Create;
+    SetupTextureFilter(TexProps, False);
+    TexNode := TImageTextureNode.Create;
+    TexNode.SetUrl(['quaketex:/' + GlowId]);
+    TexNode.TextureProperties := TexProps;
+    GlowApp.Texture := TexNode;
+    GlowShape := TShapeNode.Create;
+    GlowShape.Geometry := Geom;
+    GlowShape.Appearance := GlowApp;
+    Root.AddChildren(GlowShape);
+  end;
 
   Result.Load(Root, True);
   { The model takes the world's light (QuakeModelLight) }
@@ -774,7 +850,8 @@ var
   App: TAppearanceNode;
 begin
   App := Node as TAppearanceNode;
-  if Opacity < 0.999 then
+  { (the fullbright pixels' own shape is always blended) }
+  if (Opacity < 0.999) or (App.X3DName = GlowAppearanceName) then
     App.AlphaMode := amBlend
   else
     App.AlphaMode := OpaqueMode;
