@@ -490,6 +490,25 @@ begin
         Light := Lighting.DLightUniform(I);
     Check((Light.W = 200) and (Abs(Light.Y - 60) < 0.01), Format('a dynamic light of radius 200 at the effect (%.0f)',
       [Light.W]));
+    { lightcolor 1 0.5 0.25: the light's color, white with the switch off }
+    for I := 0 to MaxDLights - 1 do
+      if Lighting.DLightUniform(I).W = 200 then
+      begin
+        Check(TVector3.Equals(Lighting.DLightColor(I), Vector3(1, 0.5, 0.25)), 'the light has the effect''s color');
+        DLightColors := False;
+        Check(TVector3.Equals(Lighting.DLightColor(I), Vector3(1, 1, 1)), 'white with r_coloreddlights 0');
+        DLightColors := True;
+      end;
+    CheckEquals(1, Lighting.DLightsColored, 'one colored light counted');
+    { An explosion is orange, lightning blue, a shot white }
+    Lighting.Clear;
+    Lighting.TriggerMuzzleFlash(Vector3(0, 0, 0), 6.0);
+    Check(TVector3.Equals(Lighting.DLightColor(0), DLightExplosion), 'an explosion''s light is orange');
+    Lighting.TriggerMuzzleFlash(Vector3(0, 0, 0), 3.0, DLightLightning);
+    Check(Lighting.DLightColor(1).Z > Lighting.DLightColor(1).X, 'lightning''s is blue');
+    Lighting.TriggerMuzzleFlash(Vector3(0, 0, 0), 2.0);
+    Check(TVector3.Equals(Lighting.DLightColor(2), DLightWhite), 'a shot''s is white');
+    Lighting.Clear;
     for I := 1 to 150 do
       Fx.Update(0.02, Vector3(1, 0, 0), Vector3(0, 1, 0));
     Check((Fx.Count = 8) and (Fx.Bounces >= 8), Format('they hit the floor (%d hits) and are still there', [Fx.Bounces]));
@@ -683,7 +702,7 @@ var
   Bsp: TQuakeBsp;
   D: TQuakeDecals;
   I: Integer;
-  Floor: TVector3;
+  Floor, Door: TVector3;
 begin
   { Marks of shots, explosions and blood on the level }
   StartTest('Decals on the level');
@@ -710,6 +729,25 @@ begin
     Check(D.Count = MaxDecals, 'they stay for a while');
     D.Update(1.5);
     Check(D.Count = 0, 'and are gone after it');
+    { A leaf of E1M1's first door (model 2): its east face is at x 255 }
+    Door := Bsp.TraceHull(0, 2, TVector3.Zero, Vector3(340, 576, 40), Vector3(100, 576, 40)).EndPos;
+    Check(Abs(Door.X - 255) < 8, Format('the door''s face is found (x %.0f)', [Door.X]));
+    Door := Vector3(Door.X + 2, Door.Z, -Door.Y);
+    Check(not D.Add(dkBullet, Door), 'a door the view did not list takes no mark');
+    D.BeginMovers;
+    D.AddMover(2, TVector3.Zero);
+    Check(D.Add(dkBullet, Door) and (D.Count = 1) and (D.MadeOnMovers = 1), 'a shot leaves a mark on a door');
+    D.Update(0.1);
+    Check((D.Count = 1) and (D.Moved = 0), 'which stays while the door does');
+    D.BeginMovers;
+    D.AddMover(2, Vector3(0, 0, -50));
+    D.Update(0.1);
+    Check((D.Count = 1) and (D.Moved = 1), 'and goes along when the door opens');
+    D.Update(0.1);
+    Check(D.Count = 1, 'a frame without a list (a pause) keeps it');
+    D.BeginMovers;
+    D.Update(0.1);
+    Check(D.Count = 0, 'it goes with a door that is not there any more');
     D.Add(dkBullet, Floor);
     D.Clear;
     Check((D.Count = 0) and (D.WorldBsp = nil), 'a level change clears them');

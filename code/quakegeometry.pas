@@ -22,6 +22,7 @@ type
     Effect: TEffectNode;
     StylesField: TMFFloat;
     DLightsField: TMFVec4f;
+    DLightColorsField: TMFVec3f;
     { The lightstyles its faces use: the shader gets new values only when
       one of them changed (a door lit by style 0 alone never does) }
     UsedStyles: TLightStyleSet;
@@ -492,6 +493,7 @@ const
     'uniform int quake_lm_rgb;' + LineEnding +
     'uniform float quake_lightstyles[64];' + LineEnding +
     'uniform vec4 quake_dlights[4];' + LineEnding +
+    'uniform vec3 quake_dlight_colors[4];' + LineEnding +
     'varying vec2 quake_lm_coord_v;' + LineEnding +
     'varying vec4 quake_styles_v;' + LineEnding +
     'varying vec3 quake_pos_v;' + LineEnding +
@@ -522,7 +524,7 @@ const
     '  {' + LineEnding +
     '    float rad = quake_dlights[i].w;' + LineEnding +
     '    if (rad > 0.0)' + LineEnding +
-    '      light += vec3(max(rad - distance(quake_pos_v, quake_dlights[i].xyz), 0.0) / 255.0);' + LineEnding +
+    '      light += quake_dlight_colors[i] * (max(rad - distance(quake_pos_v, quake_dlights[i].xyz), 0.0) / 255.0);' + LineEnding +
     '  }' + LineEnding +
     '  /* The fullbright palette entries (alpha 255 of the texture) keep their color */' + LineEnding +
     '  fragment_color.rgb *= mix(min(light, vec3(1.0)) * 2.0, vec3(1.0), fragment_color.a);' + LineEnding +
@@ -794,6 +796,7 @@ var
   StylesChanged, DLightsOn: Boolean;
   V: Single;
   DL: array[0..3] of TVector4;
+  DLColors: array[0..3] of TVector3;
   Changed: TLightStyleSet;
 begin
   for Sub in FSubmodels do
@@ -818,6 +821,7 @@ begin
     for I := 0 to 3 do
     begin
       DL[I] := Lighting.DLightUniform(I);
+      DLColors[I] := Lighting.DLightColor(I);
       if DL[I].W > 0 then
         DLightsOn := True;
     end;
@@ -831,7 +835,10 @@ begin
         Inc(FStyleSends);
       end;
       if DLightsOn or FDLightsOn then
+      begin
         FLightmapSets[K].DLightsField.Send(DL);
+        FLightmapSets[K].DLightColorsField.Send(DLColors);
+      end;
     end;
     FDLightsOn := DLightsOn;
   end;

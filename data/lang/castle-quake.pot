@@ -113,6 +113,10 @@ msgstr ""
 msgid "  r_lerplightstyles <0|1> - Flickering and pulsing lights change smoothly"
 msgstr ""
 
+#: code/gameconsole.pas
+msgid "  r_coloreddlights <0|1> - Explosions, lightning and effects light the level in their color"
+msgstr ""
+
 #: code/gameinput.pas
 msgid "Move forward"
 msgstr ""

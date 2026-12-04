@@ -66,11 +66,14 @@ var
 begin
   N := 0;
   SetLength(FPhys.SolidModels, FGeometry.Submodels.Count);
+  { The same ones carry the marks of shots (and move them) }
+  Decals.BeginMovers;
   for Sub in FGeometry.Submodels do
     if SubmodelIsSolid(Sub) then
     begin
       FPhys.SolidModels[N].ModelIndex := Sub.ModelIndex;
       FPhys.SolidModels[N].Offset := CgeToQuake(Sub.Transform.Translation);
+      Decals.AddMover(Sub.ModelIndex, FPhys.SolidModels[N].Offset);
       Inc(N);
     end;
   SetLength(FPhys.SolidModels, N);

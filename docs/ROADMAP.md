@@ -364,9 +364,9 @@ Proposals from the work on Phase 18: the limits its items were finished with, wh
 **Fixes**
 - [x] **Fullbright Pixels on Lit Models**:
   - Models take the level's light since 0.3.77, including the skin pixels of the palette's fullbright range (224..255: eyes, flames on torches held by monsters, the lights of the enforcer). Keep those at full brightness with a mask in the skin's alpha channel, the way the world's textures do.
-- [ ] **Colored Dynamic Lights**:
+- [x] **Colored Dynamic Lights**:
   - The dynamic lights are white, so an effect's `lightcolor` only scales its radius. Give a light its color in the lightmap shader and on the models (a blue lightning flash, an orange explosion).
-- [ ] **Marks on Doors and Lifts**:
+- [x] **Marks on Doors and Lifts**:
   - Decals lie on the world only: a shot at a door leaves nothing. Trace against the brush entities too and move a mark with the one it is on.
 - [x] **Effect Particles That Start in a Wall**:
   - A particle made at an impact point can begin inside the surface and fly through it. Start it a little off the surface along the impact's normal.

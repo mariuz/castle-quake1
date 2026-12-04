@@ -1273,3 +1273,6 @@ msgstr "Înapoi la opțiuni"
 
 msgid "  r_lerplightstyles <0|1> - Flickering and pulsing lights change smoothly"
 msgstr "  r_lerplightstyles <0|1> - Luminile care pâlpâie sau pulsează se schimbă lin"
+
+msgid "  r_coloreddlights <0|1> - Explosions, lightning and effects light the level in their color"
+msgstr "  r_coloreddlights <0|1> - Exploziile, fulgerele și efectele luminează nivelul în culoarea lor"

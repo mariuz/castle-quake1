@@ -486,7 +486,7 @@ begin
         FWeaponCooldown := 0.1;
         FWeaponRecoil := 0.1;
         Dec(FPlayerStats.Cells);
-        Lighting.TriggerMuzzleFlash(RayOrigin + RayDir * 20.0, 4.0);
+        Lighting.TriggerMuzzleFlash(RayOrigin + RayDir * 20.0, 4.0, DLightLightning);
         FireLightning(Src, Fwd, Hud);
       end;
   end;

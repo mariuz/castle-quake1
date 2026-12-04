@@ -29,13 +29,25 @@ type
     Color: TVector3;
     Alpha: Single;
     Age: Single;
+    { The brush model it lies on (a door, a lift; 0: the level itself):
+      Center is then relative to that model's place, Offset }
+    Mover: Integer;
+    Offset: TVector3;
+  end;
+
+  TDecalMover = record
+    Model: Integer;
+    Offset: TVector3; { Quake coordinates }
   end;
 
   TQuakeDecals = class
   private
     FItems: array[0..MaxDecals - 1] of TDecal;
     FCount, FNext: Integer;
-    FMade: Int64;
+    FMade, FMadeOnMovers, FMoved: Int64;
+    FMovers: array of TDecalMover;
+    FMoverCount: Integer;
+    FMoversFresh: Boolean;
     FParent: TCastleTransform;
     FScene: TCastleScene;
     FCoord: TCoordinateNode;
@@ -48,9 +60,12 @@ type
     { The surface of the level nearest to P within Reach (Quake
       coordinates); Down: only what is under P }
     function FindSurface(const P: TVector3; const Reach: Single; const Down: Boolean;
-      out Hit, Normal: TVector3): Boolean;
-    { Is the level's surface right behind this point of a decal }
-    function OnSurface(const P, Normal: TVector3): Boolean;
+      out Hit, Normal: TVector3; out Mover: Integer; out MoverOffset: TVector3): Boolean;
+    { Is the surface (of the level, or of the brush model Mover) right
+      behind this point of a decal }
+    function OnSurface(const P, Normal: TVector3; const Mover: Integer; const MoverOffset: TVector3): Boolean;
+    function FindMover(const Model: Integer; out MoverOffset: TVector3): Boolean;
+    procedure MoveWithMovers;
   public
     { The level the decals lie on (nil: none are made) }
     WorldBsp: TQuakeBsp;
@@ -63,12 +78,21 @@ type
     { A mark of a mod's effect: its own size, color and alpha }
     function AddCustom(const CgePos: TVector3; const Size: Single; const Color: TVector3;
       const Alpha: Single): Boolean;
+    { The brush entities marks can lie on, where they are this frame: the
+      view calls BeginMovers and AddMover for each one before Update. A
+      mark moves with its model and goes when the model is not listed. }
+    procedure BeginMovers;
+    procedure AddMover(const Model: Integer; const QuakeOffset: TVector3);
     procedure Update(const SecondsPassed: Single);
     { The level goes: its decals too }
     procedure Clear;
     { Decals on the walls now, and made since the start }
     property Count: Integer read FCount;
     property Made: Int64 read FMade;
+    { The ones of them made on a door or a lift }
+    property MadeOnMovers: Int64 read FMadeOnMovers;
+    { How many times a mark went along with its door or lift }
+    property Moved: Int64 read FMoved;
   end;
 
 var
@@ -165,18 +189,20 @@ begin
 end;
 
 function TQuakeDecals.FindSurface(const P: TVector3; const Reach: Single; const Down: Boolean;
-  out Hit, Normal: TVector3): Boolean;
+  out Hit, Normal: TVector3; out Mover: Integer; out MoverOffset: TVector3): Boolean;
 const
   Dirs: array[0..5] of TVector3 = (
     (X: 0; Y: 0; Z: -1), (X: 0; Y: 0; Z: 1), (X: 1; Y: 0; Z: 0), (X: -1; Y: 0; Z: 0), (X: 0; Y: 1; Z: 0),
     (X: 0; Y: -1; Z: 0));
 var
-  I, Last: Integer;
+  I, K, Last: Integer;
   Trace: TQuakeTrace;
   Best: Single;
 begin
   Result := False;
   Best := 2;
+  Mover := 0;
+  MoverOffset := TVector3.Zero;
   if Down then
     Last := 0
   else
@@ -191,22 +217,104 @@ begin
     Normal := Trace.PlaneNormal;
     Result := True;
   end;
+  { A door or a lift nearer than the level's own surface }
+  for K := 0 to FMoverCount - 1 do
+    for I := 0 to Last do
+    begin
+      Trace := WorldBsp.TraceHull(0, FMovers[K].Model, FMovers[K].Offset, P, P + Dirs[I] * Reach);
+      if Trace.StartSolid or Trace.AllSolid or (Trace.Fraction >= Best) or (Trace.Fraction >= 1) then
+        Continue;
+      Best := Trace.Fraction;
+      Hit := Trace.EndPos;
+      Normal := Trace.PlaneNormal;
+      Mover := FMovers[K].Model;
+      MoverOffset := FMovers[K].Offset;
+      Result := True;
+    end;
 end;
 
-function TQuakeDecals.OnSurface(const P, Normal: TVector3): Boolean;
+function TQuakeDecals.FindMover(const Model: Integer; out MoverOffset: TVector3): Boolean;
+var
+  K: Integer;
+begin
+  for K := 0 to FMoverCount - 1 do
+    if FMovers[K].Model = Model then
+    begin
+      MoverOffset := FMovers[K].Offset;
+      Exit(True);
+    end;
+  MoverOffset := TVector3.Zero;
+  Result := False;
+end;
+
+procedure TQuakeDecals.BeginMovers;
+begin
+  FMoverCount := 0;
+  FMoversFresh := True;
+end;
+
+procedure TQuakeDecals.AddMover(const Model: Integer; const QuakeOffset: TVector3);
+begin
+  if (WorldBsp = nil) or (Model <= 0) or (Model >= WorldBsp.ModelCount) then
+    Exit;
+  if FMoverCount >= Length(FMovers) then
+    SetLength(FMovers, FMoverCount + 32);
+  FMovers[FMoverCount].Model := Model;
+  FMovers[FMoverCount].Offset := QuakeOffset;
+  Inc(FMoverCount);
+end;
+
+procedure TQuakeDecals.MoveWithMovers;
+var
+  I: Integer;
+  Ofs: TVector3;
+begin
+  { Only with a list of this frame: a paused view keeps its marks }
+  if not FMoversFresh then
+    Exit;
+  FMoversFresh := False;
+  I := 0;
+  while I < FCount do
+  begin
+    if FItems[I].Mover > 0 then
+    begin
+      if not FindMover(FItems[I].Mover, Ofs) then
+      begin
+        { The door is gone (a wall that was removed, a secret door hidden) }
+        Dec(FCount);
+        FItems[I] := FItems[FCount];
+        if FNext >= FCount then
+          FNext := 0;
+        FDirty := True;
+        Continue;
+      end;
+      Ofs := QuakeToCge(Ofs);
+      if not TVector3.Equals(Ofs, FItems[I].Offset) then
+      begin
+        FItems[I].Offset := Ofs;
+        Inc(FMoved);
+        FDirty := True;
+      end;
+    end;
+    Inc(I);
+  end;
+end;
+
+function TQuakeDecals.OnSurface(const P, Normal: TVector3; const Mover: Integer;
+  const MoverOffset: TVector3): Boolean;
 var
   Trace: TQuakeTrace;
 begin
-  Trace := WorldBsp.TraceHull(0, 0, TVector3.Zero, P + Normal * 2, P - Normal * 2);
+  Trace := WorldBsp.TraceHull(0, Mover, MoverOffset, P + Normal * 2, P - Normal * 2);
   Result := (Trace.Fraction < 1) and not Trace.StartSolid;
 end;
 
 function TQuakeDecals.AddCustom(const CgePos: TVector3; const Size: Single; const Color: TVector3;
   const Alpha: Single): Boolean;
 var
-  P, Hit, Normal, Side, Right, Up: TVector3;
+  P, Hit, Normal, Side, Right, Up, MoverOffset: TVector3;
   Half, Angle, S, C: Single;
-  Shrinks, I: Integer;
+  Shrinks, I, Mover: Integer;
   Fits: Boolean;
 begin
   Result := False;
@@ -215,7 +323,7 @@ begin
   P := CgeToQuake(CgePos);
   { An impact is at the surface (or a hair inside it): look from a little
     away from every side, then further for the big marks }
-  if not FindSurface(P, Max(12, Size * 1.5), False, Hit, Normal) then
+  if not FindSurface(P, Max(12, Size * 1.5), False, Hit, Normal, Mover, MoverOffset) then
     Exit;
   { Two directions on the surface, turned at random }
   if Abs(Normal.Z) > 0.9 then
@@ -235,8 +343,10 @@ begin
   Fits := False;
   for Shrinks := 0 to 2 do
   begin
-    Fits := OnSurface(Hit + (Right + Up) * Half, Normal) and OnSurface(Hit + (Right - Up) * Half, Normal) and
-      OnSurface(Hit - (Right + Up) * Half, Normal) and OnSurface(Hit - (Right - Up) * Half, Normal);
+    Fits := OnSurface(Hit + (Right + Up) * Half, Normal, Mover, MoverOffset) and
+      OnSurface(Hit + (Right - Up) * Half, Normal, Mover, MoverOffset) and
+      OnSurface(Hit - (Right + Up) * Half, Normal, Mover, MoverOffset) and
+      OnSurface(Hit - (Right - Up) * Half, Normal, Mover, MoverOffset);
     if Fits then
       Break;
     Half := Half / 2;
@@ -255,7 +365,11 @@ begin
   end;
   { A little off the surface, further for the ones made later: no flicker
     where marks overlap }
-  FItems[I].Center := QuakeToCge(Hit + Normal * (0.3 + 0.002 * (FMade mod 100)));
+  FItems[I].Center := QuakeToCge(Hit - MoverOffset + Normal * (0.3 + 0.002 * (FMade mod 100)));
+  FItems[I].Mover := Mover;
+  FItems[I].Offset := QuakeToCge(MoverOffset);
+  if Mover > 0 then
+    Inc(FMadeOnMovers);
   FItems[I].Right := QuakeToCge(Right * Half);
   FItems[I].Up := QuakeToCge(Up * Half);
   FItems[I].Color := Color;
@@ -279,6 +393,7 @@ procedure TQuakeDecals.Update(const SecondsPassed: Single);
 var
   I: Integer;
 begin
+  MoveWithMovers;
   I := 0;
   while I < FCount do
   begin
@@ -307,6 +422,7 @@ var
   Idx: TInt32List;
   I, J: Integer;
   C: TVector4;
+  Mid: TVector3;
 begin
   FDirty := False;
   if FScene = nil then
@@ -318,10 +434,11 @@ begin
   try
     for I := 0 to FCount - 1 do
     begin
-      Pts.Add(FItems[I].Center - FItems[I].Right - FItems[I].Up);
-      Pts.Add(FItems[I].Center + FItems[I].Right - FItems[I].Up);
-      Pts.Add(FItems[I].Center + FItems[I].Right + FItems[I].Up);
-      Pts.Add(FItems[I].Center - FItems[I].Right + FItems[I].Up);
+      Mid := FItems[I].Center + FItems[I].Offset;
+      Pts.Add(Mid - FItems[I].Right - FItems[I].Up);
+      Pts.Add(Mid + FItems[I].Right - FItems[I].Up);
+      Pts.Add(Mid + FItems[I].Right + FItems[I].Up);
+      Pts.Add(Mid - FItems[I].Right + FItems[I].Up);
       Tcs.Add(Vector2(0, 0));
       Tcs.Add(Vector2(1, 0));
       Tcs.Add(Vector2(1, 1));
@@ -349,6 +466,8 @@ procedure TQuakeDecals.Clear;
 begin
   FCount := 0;
   FNext := 0;
+  FMoverCount := 0;
+  FMoversFresh := False;
   WorldBsp := nil;
   FDirty := True;
   Rebuild;

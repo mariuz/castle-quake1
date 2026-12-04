@@ -384,19 +384,22 @@ end;
   lightcolor only scales the radius by its brightest part, up to 1. }
 function EffectLight(const Sec: PEffectSection; const QuakeOrg: TVector3): Boolean;
 var
-  Radius, Time: Single;
+  Radius, Time, Peak: Single;
 begin
   Result := False;
   if (Sec^.LightRadius <= 0) or (Lighting = nil) then
     Exit;
-  Radius := Sec^.LightRadius * EnsureRange(Max(Sec^.LightColor.X, Max(Sec^.LightColor.Y, Sec^.LightColor.Z)), 0, 1);
+  { The brightest channel scales the radius, the others give the color }
+  Peak := Max(Sec^.LightColor.X, Max(Sec^.LightColor.Y, Sec^.LightColor.Z));
+  Radius := Sec^.LightRadius * EnsureRange(Peak, 0, 1);
   if Radius <= 0 then
     Exit;
   Time := Sec^.LightTime;
   if Sec^.LightRadiusFade > 0 then
     Time := Min(Time, Radius / Sec^.LightRadiusFade);
   Lighting.AddDLight(QuakeToCge(QuakeOrg + Sec^.OriginOffset), Radius, Min(Time, MaxEffectLightTime),
-    Sec^.LightRadiusFade);
+    Sec^.LightRadiusFade, Vector3(Max(Sec^.LightColor.X, 0), Max(Sec^.LightColor.Y, 0),
+    Max(Sec^.LightColor.Z, 0)) / Peak);
   Result := True;
 end;
 

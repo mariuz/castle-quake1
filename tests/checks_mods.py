@@ -360,6 +360,10 @@ def check_fxmod(logs):
     result.append((len(extra) == 2 and int(extra[-1][0]) >= 1 and int(extra[-1][1]) >= 1,
                    'its sparks bounce off the walls and the impact makes a light (%s)'
                    % ('%s lights, %s hits' % extra[-1] if extra else 'no line')))
+    m = re.search(r'r_coloreddlights 1 \((\d+) dynamic lights, (\d+) with a color\)', on)
+    result.append((m is not None and int(m.group(2)) >= 1 and int(m.group(1)) > int(m.group(2)),
+                   'the impact\'s light has the effect\'s lightcolor, the muzzle flash is white (%s)'
+                   % ('%s lights, %s colored' % m.groups() if m else 'no line')))
     kept = [int(x) for x in re.findall(r'hits of the world, (\d+) kept out of walls', on)]
     result.append((len(kept) == 2 and kept[-1] >= 1,
                    'sparks jittered behind the wall they hit start in front of it (%s kept out)' % kept))
@@ -417,7 +421,7 @@ def check_video(logs):
                    'Video: texture filter linear, anisotropy 1, anti-aliasing 1 samples' in log,
                    'the console sets the texture filter and the anisotropy'))
     result += common_checks(logs, 'wplay') + common_checks(logs, 'wqc')
-    result += common_checks(logs, 'mlight') + common_checks(logs, 'mlqc') + common_checks(logs, 'mldemo')
+    result += common_checks(logs, 'mlight') + common_checks(logs, 'mlqc') + common_checks(logs, 'mldemo') + common_checks(logs, 'mldoor')
     lit_re = r'r_modellight (\d) \((\d+) models lit, (\d+) by dynamic lights, mean ([\d.]+)\)'
     lit = re.findall(lit_re, logs['mlight'])
     result.append((len(lit) == 6 and int(lit[0][1]) >= 1 and 0.2 < float(lit[0][3]) < 0.95,
@@ -432,16 +436,24 @@ def check_video(logs):
                    'a shot lights the models near it'))
     result.append((len(lit) == 6 and lit[3][0] == '0' and float(lit[3][3]) == 1.0,
                    'r_modellight 0 draws them full bright'))
-    marks = re.findall(r'r_decals (\d) \((\d+) decals, (\d+) made\)', logs['mlight'])
-    result.append((len(marks) == 3 and int(marks[0][1]) >= 3 and marks[2][2] == marks[0][2],
+    marks = re.findall(r'r_decals (\d) \((\d+) decals, (\d+) made, (\d+) on doors and lifts, (\d+) moved with them\)', logs['mlight'])
+    result.append((len(marks) == 5 and int(marks[0][1]) >= 3 and marks[2][2] == marks[0][2],
                    'shots leave marks on the floor, none with r_decals 0 (%s)'
                    % (', '.join('%s made' % m[2] for m in marks) if marks else 'no line')))
+    result.append((len(marks) == 5 and int(marks[4][3]) >= 3 and int(marks[4][4]) >= 10,
+                   'a shot at a door leaves marks that move with it (%s)'
+                   % ('%s on the door, %s moves' % marks[4][3:5] if len(marks) == 5 else 'no line')))
     glow = re.findall(r'Skin 0 of "(\w+)": (\d+) fullbright pixels keep their brightness', logs['mlqc'])
     result.append((len(glow) >= 1, 'the fullbright pixels of lit models keep their brightness (%s)'
                    % ', '.join('%s %s' % g for g in glow)))
-    marks = re.findall(r'r_decals (\d) \((\d+) decals, (\d+) made\)', logs['mlqc'])
+    marks = re.findall(r'r_decals (\d) \((\d+) decals, (\d+) made, (\d+) on doors and lifts, (\d+) moved with them\)', logs['mlqc'])
     result.append((len(marks) == 1 and int(marks[0][1]) >= 3,
                    'and in QuakeC mode (%s)' % (marks[0][1] if marks else 'no line')))
+    marks = re.findall(r'r_decals 1 \(\d+ decals, \d+ made, (\d+) on doors and lifts, (\d+) moved with them\)',
+                       logs['mldoor'])
+    result.append((len(marks) == 1 and int(marks[0][0]) >= 3 and int(marks[0][1]) >= 10,
+                   'on a door too, which takes them along (%s)'
+                   % ('%s on the door, %s moves' % marks[0] if marks else 'no line')))
     for name, what in (('mlqc', 'QuakeC mode'), ('mldemo', 'a demo')):
         other = re.findall(lit_re, logs[name])
         result.append((len(other) >= 1 and (5 <= int(other[-1][1]) <= 20 or name == 'mldemo') and

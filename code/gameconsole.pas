@@ -117,6 +117,8 @@ begin
     Value := @DecalsEnabled
   else if Cmd = 'r_lerplightstyles' then
     Value := @LightStyleLerp
+  else if Cmd = 'r_coloreddlights' then
+    Value := @DLightColors
   else
     Value := @ProgsExtensions;
   if Args <> '' then
@@ -130,14 +132,18 @@ begin
   if Cmd = 'r_modellight' then
     Result := Result + ' (' + ModelLightStats + ')';
   if Cmd = 'r_decals' then
-    Result := Result + Format(' (%d decals, %d made)', [Decals.Count, Decals.Made]);
+    Result := Result + Format(' (%d decals, %d made, %d on doors and lifts, %d moved with them)',
+      [Decals.Count, Decals.Made, Decals.MadeOnMovers, Decals.Moved]);
   if (Cmd = 'r_lerplightstyles') and (Lighting <> nil) then
     Result := Result + Format(' (%d styles with steps to blend, %d values between steps)',
       [Lighting.BlendedStyles, Lighting.BlendedValues]);
+  if (Cmd = 'r_coloreddlights') and (Lighting <> nil) then
+    Result := Result + Format(' (%d dynamic lights, %d with a color)',
+      [Lighting.DLightsAdded, Lighting.DLightsColored]);
 end;
 
 const
-  Commands: array[0..13] of TSettingsCommand = (
+  Commands: array[0..14] of TSettingsCommand = (
     (Names: 'fov'; Help: '  fov <degrees>  - Field of view at 4:3 (wider screens see more)'; Run: @CmdVideo),
     (Names: 'gamma'; Help: '  gamma <0.4..1.5> - Brightness, lower is brighter'; Run: @CmdVideo),
     (Names: 'cl_bob r_drawviewmodel';
@@ -166,7 +172,10 @@ const
      Help: '  r_effectinfo <0|1> - A mod''s effectinfo.txt draws the explosions, impacts and trails';
      Run: @CmdSwitch),
     (Names: 'r_lerplightstyles';
-     Help: '  r_lerplightstyles <0|1> - Flickering and pulsing lights change smoothly'; Run: @CmdSwitch)
+     Help: '  r_lerplightstyles <0|1> - Flickering and pulsing lights change smoothly'; Run: @CmdSwitch),
+    (Names: 'r_coloreddlights';
+     Help: '  r_coloreddlights <0|1> - Explosions, lightning and effects light the level in their color';
+     Run: @CmdSwitch)
   );
 
 function RunSettingsCommand(const Cmd, Args: String; out Reply: String): Boolean;

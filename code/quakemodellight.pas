@@ -97,13 +97,13 @@ begin
 end;
 
 { The dynamic lights' part at P (CGE coordinates), in lightmap units }
-function DynamicLightAt(const CgePoint: TVector3): Single;
+function DynamicLightAt(const CgePoint: TVector3): TVector3;
 var
   I: Integer;
   L: TVector4;
   D: Single;
 begin
-  Result := 0;
+  Result := TVector3.Zero;
   if Lighting = nil then
     Exit;
   for I := 0 to MaxDLights - 1 do
@@ -113,7 +113,7 @@ begin
       Continue;
     D := PointsDistance(CgePoint, L.XYZ);
     if D < L.W then
-      Result := Result + (L.W - D);
+      Result := Result + Lighting.DLightColor(I) * (L.W - D);
   end;
 end;
 
@@ -121,7 +121,6 @@ function ModelLightAt(const Bsp: TQuakeBsp; const P: TVector3): TVector3;
 var
   Styles: array[0..63] of Single;
   I: Integer;
-  Add: Single;
 begin
   for I := 0 to High(Styles) do
     if Lighting <> nil then
@@ -131,8 +130,7 @@ begin
   if (Bsp = nil) or not Bsp.LightPoint(P, Styles, Result) then
     { Nothing below (a model outside the map, a map without lightmaps) }
     Result := Vector3(128, 128, 128);
-  Add := DynamicLightAt(QuakeToCge(P));
-  Result := (Result + Vector3(Add, Add, Add)) / 128;
+  Result := (Result + DynamicLightAt(QuakeToCge(P))) / 128;
   for I := 0 to 2 do
     Result.Data[I] := EnsureRange(Result.Data[I], ModelLightMin, ModelLightMax);
 end;
@@ -167,7 +165,7 @@ begin
     begin
       Pos := Scene.WorldTransform.MultPoint(TVector3.Zero);
       Target := ModelLightAt(Bsp, CgeToQuake(Pos));
-      if DynamicLightAt(Pos) > 0 then
+      if not DynamicLightAt(Pos).IsZero then
         Inc(StatDynamic);
     end;
     Inc(StatScenes);

@@ -1290,9 +1290,7 @@ begin
       FRenderer.Hide(FVisuals[E]);
   for E := FGame.Progs.NumEdicts to High(FVisuals) do
     FRenderer.Hide(FVisuals[E]);
-  for I := 1 to High(FRenderer.Submodels) do
-    if (FRenderer.Submodels[I] <> nil) and not FRenderer.SubmodelUsed[I] then
-      FRenderer.Submodels[I].Transform.Exists := False;
+  FRenderer.FinishSubmodels;
   if (FGame.PlayerEffects and EF_MUZZLEFLASH) <> 0 then
     Lighting.TriggerMuzzleFlash(FViewport.Camera.Translation + FViewport.Camera.Direction * 20, 2.5);
 
