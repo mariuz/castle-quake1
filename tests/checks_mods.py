@@ -202,6 +202,10 @@ def check_quakec(logs):
     result.append((anim is not None and int(anim.group(1)) >= 1 and int(anim.group(2)) >= 2,
                    'the animated textures have their own scene (%s)'
                    % ('%s shapes, %s frames' % anim.groups() if anim else 'no line')))
+    anim = re.search(r'Animated textures: (\d+) changes of a texture node, (\d+) waits out of view', logs['qcglide'])
+    result.append((anim is not None and int(anim.group(1)) >= 5 and int(anim.group(2)) > int(anim.group(1)),
+                   'and change only on the models in view (%s)'
+                   % ('%s changes, %s waits' % anim.groups() if anim else 'no line')))
     small = re.findall(r'Lightmaps of model [1-9]\d*: \d+ atlas page\(s\) of (\d+)x', logs['qcglide'])
     result.append((all(int(x) <= 128 for x in small), 'brush entities get small lightmap pages (%d logged)' % len(small)))
     # the console's commands of the QuakeC view (CMD: runs what the console runs)

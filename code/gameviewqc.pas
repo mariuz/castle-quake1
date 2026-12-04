@@ -1121,6 +1121,9 @@ begin
       if FGeometry <> nil then
         WritelnLog('GameViewQc', 'Lightstyles: %d sends to %d lightmap shaders since the level loaded',
           [FGeometry.StyleSends, FGeometry.LightmapSetCount]);
+      if FGeometry <> nil then
+        WritelnLog('GameViewQc', 'Animated textures: %d changes of a texture node, %d waits out of view since the ' +
+          'level loaded', [FGeometry.AnimChanged, FGeometry.AnimWaited]);
       for P := 0 to High(FBenchOther) do
         FBenchOther[P] := 0;
       FBenchWorldParts[0] := 0;

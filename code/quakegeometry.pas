@@ -179,12 +179,20 @@ type
     Frames: TStringList;
     CurrentFrame: Integer;
     TexNodes: specialize TList<TImageTextureNode>;
+    { The frame each node shows (a node of a scene out of view waits) }
+    Shown: specialize TList<Integer>;
+    { Where the next frame starts looking: no node is always the last }
+    First: Integer;
     Timer: Single;
     MapName: String;
     constructor Create(const ABaseName, AMapName: String);
     destructor Destroy; override;
     procedure AddNode(const Node: TImageTextureNode);
-    procedure Update(const SecondsPassed: Single);
+    { Changed: the nodes given the current frame; Waiting: the ones of
+      scenes not drawn in the last frame, which get it when they are, and
+      the ones left for the next frame when Budget (the node changes this
+      frame may still make) is used up }
+    procedure Update(const SecondsPassed: Single; var Budget: Integer; var Changed, Waiting: Int64);
   end;
 
   TQuakeAnimTexList = specialize TObjectList<TQuakeAnimTex>;
@@ -212,6 +220,8 @@ type
     FAnimRoot, FAnimWorldRoot: TX3DRootNode;
     FAnimLMSets: array of TQuakeLightmapSet;
     FAnimShapes, FAnimKeepers: Integer;
+    FAnimChanged, FAnimWaited: Int64;
+    FAnimFirst: Integer;
     FStyleSends: Int64;
     FWorldTransform: TCastleTransform;
     FSubmodels: TQuakeSubmodelList;
@@ -329,6 +339,10 @@ type
     { The lightmap shaders of the level, and how often one of them got new
       lightstyle values since the level loaded }
     function LightmapSetCount: Integer;
+    { Texture nodes given a new frame of their animation since the level
+      loaded, and the times one waited because its scene was not in view }
+    property AnimChanged: Int64 read FAnimChanged;
+    property AnimWaited: Int64 read FAnimWaited;
     property StyleSends: Int64 read FStyleSends;
     { r_wateralpha: opacity of water, slime and lava surfaces, both from
       above and from inside (the surfaces are two sided), default 0.65 }
@@ -354,6 +368,13 @@ var
     (lightstyles, dynamic lights), False = lit materials under the engine's
     real-time lights. Takes effect when a map is loaded. }
   WorldLightmaps: Boolean = True;
+  { Animated textures change only on the scenes drawn in the last frame
+    (False: on all of them, as before 0.3.98; for the tests) }
+  AnimOnlyInView: Boolean = True;
+
+const
+  { Texture nodes given a new animation frame in one frame of the game }
+  AnimChangesAFrame = 16;
 
   { Size of the world's lightmap atlas pages (brush entities use at most
     512); a full page opens another. Smaller values only for testing. }
@@ -641,6 +662,7 @@ begin
   MapName := AMapName;
   Frames := TStringList.Create;
   TexNodes := specialize TList<TImageTextureNode>.Create;
+  Shown := specialize TList<Integer>.Create;
   CurrentFrame := 0;
   Timer := 0;
 end;
@@ -649,18 +671,20 @@ destructor TQuakeAnimTex.Destroy;
 begin
   Frames.Free;
   TexNodes.Free;
+  Shown.Free;
   inherited Destroy;
 end;
 
 procedure TQuakeAnimTex.AddNode(const Node: TImageTextureNode);
 begin
   TexNodes.Add(Node);
+  Shown.Add(0);
 end;
 
-procedure TQuakeAnimTex.Update(const SecondsPassed: Single);
+procedure TQuakeAnimTex.Update(const SecondsPassed: Single; var Budget: Integer; var Changed, Waiting: Int64);
 var
+  I, K: Integer;
   Node: TImageTextureNode;
-  NewFrame: String;
 begin
   if Frames.Count <= 1 then
     Exit;
@@ -670,9 +694,36 @@ begin
   begin
     Timer := 0;
     CurrentFrame := (CurrentFrame + 1) mod Frames.Count;
-    NewFrame := Frames[CurrentFrame];
-    for Node in TexNodes do
-      Node.SetUrl(['quaketex:/map/' + MapName + '/' + NewFrame]);
+  end;
+  { A changed texture node makes its scene look through its shapes: only
+    for the scenes in view. The others (a map can have hundreds of brush
+    entities with animated textures) take the frame when they are drawn. }
+  for K := 0 to TexNodes.Count - 1 do
+  begin
+    I := (First + K) mod TexNodes.Count;
+    if Shown[I] <> CurrentFrame then
+    begin
+      Node := TexNodes[I];
+      if AnimOnlyInView and (Node.Scene is TCastleScene) and not TCastleScene(Node.Scene).WasVisible then
+      begin
+        Inc(Waiting);
+        Continue;
+      end;
+      { Each change costs a tenth of a millisecond and all are due in the
+        same frame: a few a frame, the rest in the next ones }
+      if AnimOnlyInView and (Budget <= 0) then
+      begin
+        if Budget = 0 then
+          First := I;
+        Dec(Budget);
+        Inc(Waiting);
+        Continue;
+      end;
+      Dec(Budget);
+      Shown[I] := CurrentFrame;
+      Node.SetUrl(['quaketex:/map/' + MapName + '/' + Frames[CurrentFrame]]);
+      Inc(Changed);
+    end;
   end;
 end;
 
@@ -791,7 +842,7 @@ type
 procedure TQuakeGeometry.Update(const SecondsPassed: Single; const EyePos: TVector3);
 var
   Sub: TQuakeSubmodel;
-  Anim: TQuakeAnimTex;
+  Budget: Integer;
   I, K: Integer;
   StylesChanged, DLightsOn: Boolean;
   V: Single;
@@ -843,8 +894,11 @@ begin
     FDLightsOn := DLightsOn;
   end;
 
-  for Anim in FAnimTextures do
-    Anim.Update(SecondsPassed);
+  { (the textures take turns to be the first: the budget reaches all) }
+  Budget := AnimChangesAFrame;
+  Inc(FAnimFirst);
+  for I := 0 to FAnimTextures.Count - 1 do
+    FAnimTextures[(FAnimFirst + I) mod FAnimTextures.Count].Update(SecondsPassed, Budget, FAnimChanged, FAnimWaited);
 
   FSkyTime := FloatModulo(FSkyTime + SecondsPassed, SkyTimePeriod);
   for I := 0 to FSkyTimeFields.Count - 1 do

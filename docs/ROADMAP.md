@@ -374,7 +374,7 @@ Proposals from the work on Phase 18: the limits its items were finished with, wh
   - The `video` scenario's count of lit models became "at least one" when culled models stopped being lit. Stand in view of an item and a monster so the check sees models other than the weapon take the light.
 
 **Performance**
-- [ ] **Texture Animation of Brush Entities**:
+- [x] **Texture Animation of Brush Entities**:
   - The world's animated textures are a scene of their own; those of the brush entities still cost about 8 ms a frame at the start of `ad_tears`. Animate only the ones in view, or give all brush entities one shared set of animated appearances.
 - [ ] **One Lightmap Atlas for the Brush Entities**:
   - Every brush entity has its own atlas page, textures and lightmap shader (769 on `ad_tears`). Pack them into shared pages with one shader each, as the world's faces are.
