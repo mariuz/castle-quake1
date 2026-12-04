@@ -368,9 +368,9 @@ Proposals from the work on Phase 18: the limits its items were finished with, wh
   - The dynamic lights are white, so an effect's `lightcolor` only scales its radius. Give a light its color in the lightmap shader and on the models (a blue lightning flash, an orange explosion).
 - [ ] **Marks on Doors and Lifts**:
   - Decals lie on the world only: a shot at a door leaves nothing. Trace against the brush entities too and move a mark with the one it is on.
-- [ ] **Effect Particles That Start in a Wall**:
+- [x] **Effect Particles That Start in a Wall**:
   - A particle made at an impact point can begin inside the surface and fly through it. Start it a little off the surface along the impact's normal.
-- [ ] **The Check of the Lit Models**:
+- [x] **The Check of the Lit Models**:
   - The `video` scenario's count of lit models became "at least one" when culled models stopped being lit. Stand in view of an item and a monster so the check sees models other than the weapon take the light.
 
 **Performance**
@@ -380,7 +380,7 @@ Proposals from the work on Phase 18: the limits its items were finished with, wh
   - Every brush entity has its own atlas page, textures and lightmap shader (769 on `ad_tears`). Pack them into shared pages with one shader each, as the world's faces are.
 - [ ] **Fewer Shapes in View on Huge Maps**:
   - 8 500 shapes are drawn at the start of `ad_tears` (2 870 clusters, three shapes each). Merge the batches of small neighbouring clusters, or draw far clusters as one shape per texture.
-- [ ] **The Model of an Entity Looked Up Once**:
+- [x] **The Model of an Entity Looked Up Once**:
   - The entity renderer asks the model manager for each entity's model by name every frame (a lower-cased path, the pak's variant). Keep the model with the visual and ask again only when the name changes.
 
 **Features**
@@ -388,20 +388,20 @@ Proposals from the work on Phase 18: the limits its items were finished with, wh
   - MD3 tags (a weapon in a hand, a head on a body) and the several skins of MD3 and IQM models, chosen by the entity's `skin`.
 - [ ] **Blob Shadows**:
   - A soft dark spot under monsters and items in the lightmap mode (`r_shadows`), which has no shadow maps: the decals' quad on the floor under the model.
-- [ ] **Graphics Options in the Menu**:
+- [x] **Graphics Options in the Menu**:
   - `r_modellight`, `r_decals`, `r_waterwarp` and `r_effectinfo` are console commands only. Add them to the Options menu and save them like the other video options.
-- [ ] **Console Completion**:
+- [x] **Console Completion**:
   - Tab completes a command from the settings table and the view's own table (the tables have every name), and shows the matches when there are several.
 - [ ] **Smooth Lightstyles**:
   - Flickering and pulsing lights step ten times a second. Blend between two steps (`r_lerplightstyles`), as later engines do.
 
 **Tests and releases**
-- [ ] **Cancel Superseded Builds**:
+- [x] **Cancel Superseded Builds**:
   - The `Build` workflow has no `concurrency` group: every push to a branch queues eight jobs that run to the end even when a newer commit is waiting, which held releases back by an hour or more when the runners were busy. Cancel a branch's older run when a new one starts (not on `main`, not for a release dispatch).
-- [ ] **A Cache for the Android Build**:
+- [x] **A Cache for the Android Build**:
   - The Android package failed twice on the download of its Gradle dependencies (Maven Central answering 429). Cache them between runs.
-- [ ] **Network Scenarios Wait for Each Other**:
+- [x] **Network Scenarios Wait for Each Other**:
   - Only `chat` uses the `WL:` action. Move `bots`, `lan`, `spectate`, `netrecord`, `names`, `teamplay` and `hostcmd` from counted seconds to waiting for the other side's log line.
-- [ ] **Release Notes From the History**:
+- [x] **Release Notes From the History**:
   - A release's page lists only its files. Put the `docs/HISTORY.md` entries added since the last tag into the release's text.
 

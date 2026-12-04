@@ -102,7 +102,7 @@ function CmdSwitch(const Cmd, Args: String): String;
 var
   Value: ^Boolean;
 begin
-  { On / off switches that are not saved }
+  { On / off switches; the four of Options > Graphics are saved }
   if Cmd = 'r_lerpmodels' then
     Value := @ModelLerp
   else if Cmd = 'r_lerpmove' then
@@ -118,7 +118,11 @@ begin
   else
     Value := @ProgsExtensions;
   if Args <> '' then
+  begin
     Value^ := Args <> '0';
+    if (Cmd = 'r_effectinfo') or (Cmd = 'r_waterwarp') or (Cmd = 'r_modellight') or (Cmd = 'r_decals') then
+      SaveVideoSettings;
+  end;
   Result := Format('%s %d', [Cmd, Ord(Value^)]);
   { What the last frame lit }
   if Cmd = 'r_modellight' then

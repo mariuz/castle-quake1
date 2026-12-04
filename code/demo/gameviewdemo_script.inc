@@ -134,12 +134,14 @@ begin
            not TVector3.PerfectlyEquals(FVisuals[I].MoveFrom, FVisuals[I].MoveTo) then
           Inc(Gliding);
       WritelnLog('GameViewDemo', 'Entities gliding between steps: %d', [Gliding]);
+      WritelnLog('GameViewDemo', 'Entity models: %d shown, %d looked up by name', [FRenderer.Shown, FRenderer.Lookups]);
       if (EffectParticles <> nil) and (EffectParticles.Calls > 0) then
       begin
         WritelnLog('GameViewDemo', 'Effect messages: %d (svc_pointparticles, svc_trailparticles)', [FEffectMessages]);
-        WritelnLog('GameViewDemo', 'Effect particles: %d drawn, %d made by %d effect calls, %d lights, %d hits of the world',
+        WritelnLog('GameViewDemo', 'Effect particles: %d drawn, %d made by %d effect calls, %d lights, %d hits of the world, ' +
+      '%d kept out of walls',
           [EffectParticles.Count, EffectParticles.Spawned, EffectParticles.Calls, EffectParticles.Lights,
-          EffectParticles.Bounces]);
+          EffectParticles.Bounces, EffectParticles.KeptOut]);
       end;
       if Spectate then
       begin
@@ -282,6 +284,11 @@ begin
     if Action = 'CMD' then
     begin
       RunConsoleCommand(Param);
+    end else
+    if Action = 'TAB' then { What Tab makes of a console line }
+    begin
+      if FConsole <> nil then
+        FConsole.Complete(Param);
     end else
     if (Action = 'SB') and NetMode then { Log the scoreboard (and show it a moment) }
       WritelnLog('GameViewDemo', 'Scoreboard: %s', [ScoreboardLog])

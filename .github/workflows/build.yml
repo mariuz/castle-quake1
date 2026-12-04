@@ -28,6 +28,14 @@ on:
 permissions:
   contents: read
 
+# A newer push to a branch cancels that branch's older run (eight jobs that
+# nobody waits for any more). Never on main, and never a release: a run with
+# a release_tag has a group of its own, so the push of the merge it follows
+# neither cancels it nor makes it wait.
+concurrency:
+  group: build-${{ github.ref }}-${{ inputs.release_tag || 'push' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') && !inputs.release_tag }}
+
 jobs:
   test:
     name: Unit tests
@@ -284,6 +292,19 @@ jobs:
       - name: FPC cross-compilers for Android
         run: tools/android-fpc.sh ~/android-fpc "$ANDROID_HOME/ndk/27.3.13750724"
 
+      # The build tool runs Gradle, which downloads its distribution and the
+      # Android plugin's dependencies from Maven Central and Google: Maven
+      # answered 429 to the runners more than once. The key has no hash (the
+      # generated project is not in the repository): bump the number when the
+      # CGE snapshot moves to another Gradle.
+      - name: Cache the Gradle distribution and dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: android-gradle-${{ runner.os }}-1
+
       - name: Package Android (APK)
         run: |
           source ~/android-fpc/env.sh
@@ -305,17 +326,31 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
     steps:
+      # All the history and the tags: the notes compare docs/HISTORY.md with
+      # the tag before this one
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
           path: packages
       - name: List packages
         run: ls -l packages
+      # The docs/HISTORY.md entries added since the last tag; GitHub's
+      # generated notes (the pull requests) follow them
+      - name: Release notes from the history
+        run: |
+          python3 tools/release_notes.py --tag "$RELEASE_TAG" > release_notes.md
+          cat release_notes.md
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+          tag_name: ${{ env.RELEASE_TAG }}
+          body_path: release_notes.md
           target_commitish: ${{ github.sha }}
           files: |
             packages/*.zip

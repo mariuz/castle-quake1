@@ -1252,3 +1252,21 @@ msgstr "  r_modellight <0|1> - Los modelos toman la luz del nivel, de los dispar
 
 msgid "  r_decals <0|1> - Shots, explosions and blood leave marks on the walls and floors"
 msgstr "  r_decals <0|1> - Los disparos, las explosiones y la sangre dejan marcas en paredes y suelos"
+
+msgid "Graphics"
+msgstr "Gráficos"
+
+msgid "Light on Models"
+msgstr "Luz en los modelos"
+
+msgid "Bullet Marks"
+msgstr "Marcas de disparos"
+
+msgid "Underwater Waves"
+msgstr "Ondas bajo el agua"
+
+msgid "Effects of Mods"
+msgstr "Efectos de los mods"
+
+msgid "Back to Options"
+msgstr "Volver a las opciones"

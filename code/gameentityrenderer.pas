@@ -24,6 +24,9 @@ type
     Scene: TCastleScene;
     Mdl: TQuakeMdl;
     Model: String;
+    { The model name that was asked for and is not in the paks: not asked
+      for again (and warned about) every frame }
+    Missing: String;
     Frame, Skin: Integer;
     { The colors its skin is painted in (a player's shirt and pants) }
     Colors: Integer;
@@ -49,6 +52,7 @@ type
   private
     FItems: TCastleTransform;
     FNamePrefix: String;
+    FShown, FLookups: Int64;
     FBeams: array[0..2] of record
       Segments: array of TCastleTransform;
       Time: Single;
@@ -56,6 +60,8 @@ type
     procedure ShowSprite(var V: TEntityVisual; const Model: String; const Origin, Angles: TVector3;
       const Frame: Integer; const Time: Single);
     procedure UpdatePose(var V: TEntityVisual; const Mdl: TQuakeMdl; const Frame: Integer; const Time: Single);
+    function LookUp(var V: TEntityVisual; const Model: String; const Origin, Angles: TVector3;
+      const Frame: Integer; const Time: Single): TQuakeMdl;
     procedure ModelTrail(var V: TEntityVisual; const Flags: Integer; const Origin, Pos: TVector3; const Dt: Single);
   public
     { The map's brush entities by model number ("*N"); a view clears
@@ -77,6 +83,11 @@ type
       const Frame, Skin, Effects, Colors: Integer; const Time, Dt: Single);
     procedure Hide(var V: TEntityVisual);
     procedure FreeVisual(var V: TEntityVisual);
+    { Entities shown with a model, sprite or brush model file since the
+      start, and how many of those calls had to look the model up by its
+      name (a new entity, or one whose model changed) }
+    property Shown: Int64 read FShown;
+    property Lookups: Int64 read FLookups;
     { Alpha 0: opaque, else the opacity }
     procedure ApplyAlpha(var V: TEntityVisual; const Alpha: Single);
     { r_lerpmove: where to draw an entity that moves in steps (Step: a
@@ -268,6 +279,54 @@ begin
       QuatFromAxisAngle(Vector3(1, 0, 0), DegToRad(Angles.Z))).ToAxisAngle;
 end;
 
+{ A visual's model by its name, when it is not the one the visual has: a
+  brush model file and a sprite are shown here (the result is nil), an Alias
+  / MD3 / IQM model is returned for Show to go on with. A name with nothing
+  to show is remembered in V.Missing. }
+function TEntityRenderer.LookUp(var V: TEntityVisual; const Model: String; const Origin, Angles: TVector3;
+  const Frame: Integer; const Time: Single): TQuakeMdl;
+var
+  Ext: String;
+begin
+  Result := nil;
+  Inc(FLookups);
+  Ext := LowerCase(ExtractFileExt(Model));
+  { The health and ammo boxes are brush model files (maps/b_*.bsp) }
+  if Ext = '.bsp' then
+  begin
+    FreeVisual(V);
+    V.Transform := TCastleTransform.Create(nil);
+    V.Transform.Name := ComponentName(FNamePrefix);
+    V.Scene := CreateBspModelScene(Model, V.Transform);
+    if V.Scene = nil then
+    begin
+      FreeVisual(V);
+      V.Missing := Model;
+      Exit;
+    end;
+    V.Scene.Name := V.Transform.Name + '_scene';
+    V.Scene.Collides := False;
+    V.Transform.Add(V.Scene);
+    FItems.Add(V.Transform);
+    V.Model := Model;
+    V.Transform.Exists := True;
+    V.Transform.Translation := QuakeToCge(Origin);
+    Exit;
+  end;
+  if Ext = '.spr' then
+  begin
+    ShowSprite(V, Model, Origin, Angles, Frame, Time);
+    Exit;
+  end;
+  if (Ext = '.mdl') or (Ext = '.md3') or (Ext = '.iqm') then
+    Result := MdlManager.GetModel(Model);
+  if Result = nil then
+  begin
+    Hide(V);
+    V.Missing := Model;
+  end;
+end;
+
 procedure TEntityRenderer.Show(var V: TEntityVisual; const Model: String; const Origin, Angles: TVector3;
   const Frame, Skin, Effects, Colors: Integer; const Time, Dt: Single);
 var
@@ -276,7 +335,7 @@ var
   Mdl: TQuakeMdl;
   Idx, SkinIdx: Integer;
   Yaw: Single;
-  Ext: String;
+  Known: Boolean;
 begin
   if Model = '' then
   begin
@@ -299,47 +358,36 @@ begin
     end;
     Exit;
   end;
-  Ext := LowerCase(ExtractFileExt(Model));
-  { The health and ammo boxes are brush model files (maps/b_*.bsp) }
-  if Ext = '.bsp' then
+  Inc(FShown);
+  { A name that is not in the paks stays hidden without another search }
+  if V.Missing = Model then
   begin
-    if (V.Transform = nil) or (V.Model <> Model) then
-    begin
-      FreeVisual(V);
-      V.Transform := TCastleTransform.Create(nil);
-      V.Transform.Name := ComponentName(FNamePrefix);
-      V.Scene := CreateBspModelScene(Model, V.Transform);
-      if V.Scene = nil then
-      begin
-        FreeVisual(V);
-        Exit;
-      end;
-      V.Scene.Name := V.Transform.Name + '_scene';
-      V.Scene.Collides := False;
-      V.Transform.Add(V.Scene);
-      FItems.Add(V.Transform);
-      V.Model := Model;
-    end;
-    V.Transform.Exists := True;
-    V.Transform.Translation := QuakeToCge(Origin);
+    Hide(V);
     Exit;
   end;
-  if Ext = '.spr' then
+  { The model the visual already has, by far the usual case: no look at
+    the name, no question to the model manager (which lower-cases the path
+    and asks the paks for its variant). The visuals are freed when a level
+    loads, so a mod mounted since cannot leave an old model here. }
+  Known := (V.Transform <> nil) and (V.Model = Model);
+  if Known and V.Sprite then
   begin
     ShowSprite(V, Model, Origin, Angles, Frame, Time);
     Exit;
   end;
-  if (Ext <> '.mdl') and (Ext <> '.md3') and (Ext <> '.iqm') then
+  if Known and (V.Mdl = nil) and (V.Scene <> nil) then
   begin
-    Hide(V);
+    { a brush model file (below) }
+    V.Transform.Exists := True;
+    V.Transform.Translation := QuakeToCge(Origin);
     Exit;
   end;
-  Mdl := MdlManager.GetModel(Model);
+  if Known and (V.Mdl <> nil) then
+    Mdl := V.Mdl
+  else
+    Mdl := LookUp(V, Model, Origin, Angles, Frame, Time);
   if Mdl = nil then
-  begin
-    Hide(V);
     Exit;
-  end;
   SkinIdx := EnsureRange(Skin, 0, Max(0, Mdl.SkinCount - 1));
   if (V.Transform = nil) or (V.Model <> Model) or (V.Skin <> SkinIdx) or (V.Colors <> Colors) then
   begin

@@ -445,6 +445,9 @@ begin
   begin
     FConsole := TQuakeConsole.Create(Self);
     FConsole.OnCommand := @HandleConsoleCommand;
+    FConsole.AddCompletionNames(SettingsCommandNames);
+    FConsole.AddCompletionNames(['help', 'photo', 'photo_fov', 'photo_effect', 'photo_scale', 'photo_shot', 'status',
+      'kick', 'map', 'timelimit', 'fraglimit', 'teamplay', 'addbot', 'effect']);
     InsertFront(FConsole);
   end;
   Particles.SetParent(FViewport.Items);

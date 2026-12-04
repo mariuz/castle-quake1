@@ -248,6 +248,8 @@ begin
   begin
     FConsole := TQuakeConsole.Create(Self);
     FConsole.OnCommand := @HandleConsoleCommand;
+    FConsole.AddCompletionNames(SettingsCommandNames);
+    FConsole.AddCompletionNames(['map', 'warp', 'god', 'give', 'effect', 'profile', 'help']);
     InsertFront(FConsole);
   end;
 
@@ -734,10 +736,12 @@ begin
   if FGame.TraceCount > 0 then
     WritelnLog('GameViewQc', 'Entity traces: %d, %.1f entities tested each of %d edicts',
       [FGame.TraceCount, FGame.TraceTested / FGame.TraceCount, FGame.Progs.NumEdicts]);
+  WritelnLog('GameViewQc', 'Entity models: %d shown, %d looked up by name', [FRenderer.Shown, FRenderer.Lookups]);
   if (EffectParticles <> nil) and (EffectParticles.Calls > 0) then
-    WritelnLog('GameViewQc', 'Effect particles: %d drawn, %d made by %d effect calls, %d lights, %d hits of the world',
+    WritelnLog('GameViewQc', 'Effect particles: %d drawn, %d made by %d effect calls, %d lights, %d hits of the world, ' +
+      '%d kept out of walls',
       [EffectParticles.Count, EffectParticles.Spawned, EffectParticles.Calls, EffectParticles.Lights,
-      EffectParticles.Bounces]);
+      EffectParticles.Bounces, EffectParticles.KeptOut]);
 end;
 
 procedure TViewQc.ApplyStuffed;
@@ -1162,6 +1166,8 @@ begin
       LogEdicts
     else if Action = 'CMD' then
       RunQcCommand(Param)
+    else if (Action = 'TAB') and (FConsole <> nil) then
+      FConsole.Complete(Param)
     else if Action = 'O' then
       SaveGameSlot(Param)
     else if Action = 'L' then

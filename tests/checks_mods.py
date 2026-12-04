@@ -214,6 +214,13 @@ def check_quakec(logs):
     result.append((bool(m) and int(m[-1][0]) > 100 and float(m[-1][1]) < int(m[-1][2]) / 4,
                    'the area grid keeps the entity traces short (%s)'
                    % ('%s traces, %s of %s edicts each' % m[-1] if m else 'no line')))
+    result.append(('Completion of "prof": "profile " (1 of ' in logs['qcglide'],
+                   'Tab completes a command of the QuakeC view\'s console'))
+    # The run of several seconds (and two levels): its last screenshot
+    shown = re.findall(r'Entity models: (\d+) shown, (\d+) looked up by name', logs['qcglide'])
+    result.append((bool(shown) and int(shown[-1][0]) > 1000 and int(shown[-1][1]) * 10 < int(shown[-1][0]),
+                   'an entity\'s model is looked up once, not every frame (%s)'
+                   % ('%s shown, %s lookups' % shown[-1] if shown else 'no line')))
     return result
 
 
@@ -312,7 +319,8 @@ def prepare_fxmod(out_dir):
     with open(os.path.join(d, 'effectinfo.txt'), 'w') as f:
         f.write('// test effects\n'
                 'effect TE_GUNSHOT\ncount 12\ntype spark\ncolor 0xffe060 0xff8020\nsize 1 2\n'
-                'alpha 200 256 128\nvelocityjitter 64 64 64\ngravity 1\nbounce 1.5\nstretchfactor 2\n'
+                'alpha 200 256 128\noriginjitter 6 6 6\nvelocityjitter 64 64 64\ngravity 1\nbounce 1.5\n'
+                'stretchfactor 2\n'
                 'lightradius 120\nlightradiusfade 400\nlightcolor 1 0.7 0.3\n\n'
                 'effect TE_TELEPORT\ncountabsolute 80\ntype alphastatic\ncolor 0x4080ff 0xffffff\n'
                 'size 2 4\nalpha 256 256 128\noriginjitter 16 16 28\nvelocityjitter 8 8 8\n')
@@ -347,6 +355,9 @@ def check_fxmod(logs):
     result.append((len(extra) == 2 and int(extra[-1][0]) >= 1 and int(extra[-1][1]) >= 1,
                    'its sparks bounce off the walls and the impact makes a light (%s)'
                    % ('%s lights, %s hits' % extra[-1] if extra else 'no line')))
+    kept = [int(x) for x in re.findall(r'hits of the world, (\d+) kept out of walls', on)]
+    result.append((len(kept) == 2 and kept[-1] >= 1,
+                   'sparks jittered behind the wall they hit start in front of it (%s kept out)' % kept))
     m = re.search(r'Effect "TE_TELEPORT" \(2\): (\d+) particles', on)
     result.append((m is not None and int(m.group(1)) == 80, 'TE_TELEPORT makes its 80 particles (%s)'
                    % (m.group(1) if m else 'none')))
@@ -404,12 +415,16 @@ def check_video(logs):
     result += common_checks(logs, 'mlight') + common_checks(logs, 'mlqc') + common_checks(logs, 'mldemo')
     lit_re = r'r_modellight (\d) \((\d+) models lit, (\d+) by dynamic lights, mean ([\d.]+)\)'
     lit = re.findall(lit_re, logs['mlight'])
-    result.append((len(lit) == 4 and int(lit[0][1]) >= 1 and 0.2 < float(lit[0][3]) < 0.95,
-                   'the models take the light of the level (%s)'
+    result.append((len(lit) == 6 and int(lit[0][1]) >= 1 and 0.2 < float(lit[0][3]) < 0.95,
+                   'the weapon takes the light of the level (%s)'
                    % ('%s models, mean %s' % (lit[0][1], lit[0][3]) if lit else 'no line')))
-    result.append((len(lit) == 4 and lit[0][2] == '0' and int(lit[1][2]) >= 1,
+    # More than the weapon: the items and monsters in view of the spot
+    result.append((len(lit) == 6 and int(lit[5][1]) >= 10 and 0.2 < float(lit[5][3]) < 0.95,
+                   'and the items and monsters in view (%s)'
+                   % ('%s models, mean %s' % (lit[5][1], lit[5][3]) if len(lit) == 6 else 'no line')))
+    result.append((len(lit) == 6 and lit[0][2] == '0' and int(lit[1][2]) >= 1,
                    'a shot lights the models near it'))
-    result.append((len(lit) == 4 and lit[3][0] == '0' and float(lit[3][3]) == 1.0,
+    result.append((len(lit) == 6 and lit[3][0] == '0' and float(lit[3][3]) == 1.0,
                    'r_modellight 0 draws them full bright'))
     marks = re.findall(r'r_decals (\d) \((\d+) decals, (\d+) made\)', logs['mlight'])
     result.append((len(marks) == 3 and int(marks[0][1]) >= 3 and marks[2][2] == marks[0][2],
@@ -420,8 +435,16 @@ def check_video(logs):
                    'and in QuakeC mode (%s)' % (marks[0][1] if marks else 'no line')))
     for name, what in (('mlqc', 'QuakeC mode'), ('mldemo', 'a demo')):
         other = re.findall(lit_re, logs[name])
-        result.append((len(other) == 1 and int(other[0][1]) >= 1 and 0.2 < float(other[0][3]) < 0.95,
-                       'and in %s (%s)' % (what, 'mean %s' % other[0][3] if other else 'no line')))
+        result.append((len(other) >= 1 and int(other[-1][1]) >= 10 and 0.2 < float(other[-1][3]) < 0.95,
+                       'and in %s (%s)' % (what, '%s models, mean %s' % other[-1][1::2] if other else 'no line')))
+    menu = logs['gfxmenu']
+    result += common_checks(logs, 'gfxmenu')
+    result.append(('Graphics: light on models 0, marks 1, underwater waves 1, effects of mods 1' in menu and
+                   'Graphics: light on models 0, marks 0, underwater waves 1, effects of mods 1' in menu,
+                   'Options > Graphics turns the light on models and the marks off'))
+    result.append(('Console: r_modellight: r_modellight 0' in menu and 'Console: r_decals: r_decals 0' in menu and
+                   'Console: r_waterwarp: r_waterwarp 1' in menu,
+                   'which the console\'s commands report'))
     play = re.findall(r'Underwater view (on|off) \(play\)', logs['wplay'])
     result.append((play == ['on', 'off'],
                    'the play view waves under water, once: not with r_waterwarp 0 (%s)' % ', '.join(play)))

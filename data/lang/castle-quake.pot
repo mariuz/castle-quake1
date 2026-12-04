@@ -5,6 +5,58 @@ msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 
+#: code/demo/gameviewdemo_hud.inc
+msgid "   (you, ping %d ms)"
+msgstr ""
+
+#: code/demo/gameviewdemo_hud.inc
+msgid "Scoreboard"
+msgstr ""
+
+#: code/demo/gameviewdemo_hud.inc
+msgid "%s team: %d"
+msgstr ""
+
+#: code/demo/gameviewdemo_hud.inc
+msgid "Demo %s / %s, paused"
+msgstr ""
+
+#: code/demo/gameviewdemo_hud.inc
+msgid "Demo %s / %s at %s x speed"
+msgstr ""
+
+#: code/demo/gameviewdemo_hud.inc
+msgid "Demo %s / %s"
+msgstr ""
+
+#: code/demo/gameviewdemo_net.inc
+msgid "Only the host of the game runs commands"
+msgstr ""
+
+#: code/demo/gameviewdemo_net.inc
+msgid "say:"
+msgstr ""
+
+#: code/demo/gameviewdemo_net.inc
+msgid "Recording %s"
+msgstr ""
+
+#: code/demo/gameviewdemo_script.inc
+msgid "Commands:"
+msgstr ""
+
+#: code/demo/gameviewdemo_script.inc
+msgid "  photo <0|1>, photo_fov, photo_effect, photo_scale, photo_shot - Photo mode (demos)"
+msgstr ""
+
+#: code/demo/gameviewdemo_script.inc
+msgid "  A network game's host also runs status, kick, map, timelimit, fraglimit, addbot"
+msgstr ""
+
+#: code/demo/gameviewdemo_script.inc
+msgid "Unknown command: %s"
+msgstr ""
+
 #: code/gameconsole.pas
 msgid "  fov <degrees>  - Field of view at 4:3 (wider screens see more)"
 msgstr ""
@@ -161,10 +213,6 @@ msgstr ""
 msgid "Chat"
 msgstr ""
 
-#: code/gameinput.pas
-msgid "Scoreboard"
-msgstr ""
-
 #: code/gamephoto.pas
 msgid "Field of view %d"
 msgstr ""
@@ -210,55 +258,7 @@ msgid "Ambient occlusion"
 msgstr ""
 
 #: code/gameviewdemo.pas
-msgid "   (you, ping %d ms)"
-msgstr ""
-
-#: code/gameviewdemo.pas
-msgid "%s team: %d"
-msgstr ""
-
-#: code/gameviewdemo.pas
-msgid "Only the host of the game runs commands"
-msgstr ""
-
-#: code/gameviewdemo.pas
-msgid "Commands:"
-msgstr ""
-
-#: code/gameviewdemo.pas
-msgid "  photo <0|1>, photo_fov, photo_effect, photo_scale, photo_shot - Photo mode (demos)"
-msgstr ""
-
-#: code/gameviewdemo.pas
-msgid "  A network game's host also runs status, kick, map, timelimit, fraglimit, addbot"
-msgstr ""
-
-#: code/gameviewdemo.pas
-msgid "Unknown command: %s"
-msgstr ""
-
-#: code/gameviewdemo.pas
-msgid "say:"
-msgstr ""
-
-#: code/gameviewdemo.pas
 msgid "Spectating %s (fire: next player, jump: fly)"
-msgstr ""
-
-#: code/gameviewdemo.pas
-msgid "Recording %s"
-msgstr ""
-
-#: code/gameviewdemo.pas
-msgid "Demo %s / %s, paused"
-msgstr ""
-
-#: code/gameviewdemo.pas
-msgid "Demo %s / %s at %s x speed"
-msgstr ""
-
-#: code/gameviewdemo.pas
-msgid "Demo %s / %s"
 msgstr ""
 
 #: code/gameviewdemo.pas
@@ -1090,7 +1090,31 @@ msgid "Language"
 msgstr ""
 
 #: code/quakemenu.pas
+msgid "Graphics"
+msgstr ""
+
+#: code/quakemenu.pas
 msgid "Controls"
+msgstr ""
+
+#: code/quakemenu.pas
+msgid "Light on Models"
+msgstr ""
+
+#: code/quakemenu.pas
+msgid "Bullet Marks"
+msgstr ""
+
+#: code/quakemenu.pas
+msgid "Underwater Waves"
+msgstr ""
+
+#: code/quakemenu.pas
+msgid "Effects of Mods"
+msgstr ""
+
+#: code/quakemenu.pas
+msgid "Back to Options"
 msgstr ""
 
 #: code/quakemenu.pas

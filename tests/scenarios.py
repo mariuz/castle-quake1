@@ -44,7 +44,7 @@ class Scenario:
         self.dark = dark              # runs whose screenshots may be dark (a random deathmatch spawn)
         self.prepare = prepare        # function(out_dir) run before the processes, or None
         self.frame_checks = frame_checks  # function(out_dir) -> [(ok, description)] on the screenshots, or None
-        self.runs = runs              # [(prefix, args, delay before start)]
+        self.runs = runs              # [(prefix, args, seconds before its start, or the run it starts after)]
         self.checks = checks          # function(logs) -> [(ok, description)]
         self.references = references  # screenshot names compared with tests/reference
         self.threshold = threshold
@@ -58,8 +58,17 @@ def run_scenario(exe, out_dir, scenario):
     processes = []
     start = time.time()
     for prefix, args, delay in scenario.runs:
-        while time.time() - start < delay:
-            time.sleep(0.1)
+        if isinstance(delay, str):
+            # the name of an earlier run: start when that one has ended
+            for other in processes:
+                if other[0] == delay:
+                    try:
+                        other[3].wait(timeout=PROCESS_TIMEOUT)
+                    except subprocess.TimeoutExpired:
+                        pass
+        else:
+            while time.time() - start < delay:
+                time.sleep(0.1)
         log_path = os.path.join(out_dir, prefix + '.log')
         log = open(log_path, 'w')
         full_args = [a.replace('{out}', out_dir) for a in args]
@@ -81,6 +90,15 @@ def run_scenario(exe, out_dir, scenario):
     return logs
 
 
+# On a host: wait for its own player and then the client to connect, and for
+# the client to leave (the host's own player leaves only when it quits)
+JOINED = 'WL: connected from ,WL: connected from ,'
+LEFT = 'WL:) left,'
+
+# E1M1, looking at the room behind the first door: its items and monsters
+# take the level's light (the last r_modellight line of the log)
+LIT_SPOT = 'G:-450;80;-768,A:180,W:0.5,CMD:r_modellight,'
+
 SCENARIOS = [
     Scenario('e1m1_finish', [('finish', ['--autotest', 'e1m1', '{out}/finish', '--demo',
                                          'W:0.5,Y,S,V:1;0;0,W:1.5,V:0;0;0,W:0.3,S,G:1312;-230;-544,W:1.5,S,'
@@ -100,7 +118,7 @@ SCENARIOS = [
     # of 0.1 s and glide between them (r_lerpmove)
     Scenario('quakec', [('qc', ['--autotest', 'qc:e1m1', '{out}/qc', '--demo', 'W:1,E,S,Q'], 0),
                         ('qcglide', ['--autotest', 'qc:e1m1', '{out}/qcglide', '--demo',
-                                     'W:1,Y,X,W:1,X,W:2,S,W:0.05,S,W:0.05,S,CMD:profile,CMD:help,CMD:god,'
+                                     'W:1,Y,X,W:1,X,W:2,S,W:0.05,S,W:0.05,S,CMD:profile,CMD:help,CMD:god,TAB:prof,'
                                      'CMD:map nosuchmap,CMD:map e1m2,W:1,S,Q'], 0),
                         # the same fight recorded and played back: the demo
                         # carries the step flag and the monsters glide there too
@@ -237,7 +255,7 @@ SCENARIOS = [
     Scenario('bots', [('bhost', ['-bots', '3', '--autotest', 'host:e1m1', '{out}/bhost', '--demo', 'W:60,Q',
                                  '-port', '26320', '-spawnspot', '2'], 0),
                       ('bclient', ['--autotest', 'connect:127.0.0.1:26320', '{out}/bclient', '--demo',
-                                   'W:6,S,Q'], 5),
+                                   'WL:Connected,W:4,S,Q'], 5),
                       ('bloop', ['-netloopback', '-bots', '3', '--autotest', 'host:e1m1', '{out}/bloop', '--demo',
                                  'W:22,S,Q'], 0)],
              check_bots, [], dark=('bloop',)),
@@ -268,23 +286,25 @@ SCENARIOS = [
     Scenario('photo', [('play', ['--autotest', 'e1m1', '{out}/play', '--demo',
                                  'W:0.5,Y,S,CMD:photo 1,M:-60,T:25,P:-10,W:2,S,CMD:photo_effect dof,'
                                  'CMD:photo_shot,CMD:photo_effect gray,CMD:photo_fov 60,CMD:photo_scale 1,'
-                                 'W:0.2,CMD:photo_shot,CMD:photo 0,W:0.3,S,CMD:help,CMD:nosuch,Q'], 0),
+                                 'W:0.2,CMD:photo_shot,CMD:photo 0,W:0.3,S,CMD:help,CMD:nosuch,TAB:r_mo,TAB:rec,'
+                                 'TAB:nosuch,TAB:fov 9,Q'], 0),
                        ('pdemo', ['--autotest', 'demo1.dem', '{out}/pdemo', '--demo',
                                   'W:3,S,CMD:photo 1,M:-40,CMD:photo_effect vignette,W:1,CMD:photo_shot,S,'
-                                  'CMD:photo 0,CMD:help,CMD:fov,CMD:nosuch 1,W:1,S,Q'], 0)],
+                                  'CMD:photo 0,CMD:help,CMD:fov,CMD:nosuch 1,TAB:photo_sh,W:1,S,Q'], 0)],
              check_photo, [], frame_checks=frames_photo),
     # LAN discovery: a host answers the search of another process, which
     # joins the game it found
-    Scenario('lan', [('lhost', ['--autotest', 'host:e1m1', '{out}/lhost', '--demo', 'W:14,S,Q', '-port', '26002'], 0),
+    Scenario('lan', [('lhost', ['--autotest', 'host:e1m1', '{out}/lhost', '--demo',
+                                JOINED + 'S,' + LEFT + 'Q', '-port', '26002'], 0),
                      ('lfind', ['--autotest', 'e1m1', '{out}/lfind', '--demo',
-                                'W:1,CMD:lan,W:3.5,CMD:lan_join 1,W:4,S,Q'], 3)],
+                                'W:1,CMD:lan,WL:games found,CMD:lan_join 1,WL:Connected,W:2,S,Q'], 3)],
              check_lan, [], dark=('lhost', 'lfind')),
     # A spectator joins a deathmatch with two bots: it follows a player,
     # fire follows the next one, jump flies freely
-    Scenario('spectate', [('shost', ['--autotest', 'host:e1m1', '{out}/shost', '--demo', 'W:16,S,Q', '-port', '26003',
-                                     '-bots', '2'], 0),
+    Scenario('spectate', [('shost', ['--autotest', 'host:e1m1', '{out}/shost', '--demo',
+                                     JOINED + 'S,' + LEFT + 'Q', '-port', '26003', '-bots', '2'], 0),
                           ('spec', ['-spectate', '--autotest', 'connect:127.0.0.1:26003', '{out}/spec', '--demo',
-                                    'W:3,S,X,W:1,S,J,W:0.3,V:1;0;0,W:1,V:0;0;0,S,Q'], 3)],
+                                    'WL:Connected,W:2,S,X,W:1,S,J,W:0.3,V:1;0;0,W:1,V:0;0;0,S,Q'], 3)],
              check_spectate, [], dark=('shost', 'spec')),
     # Bots in coop: two bots on E1M3 with a player who stands still follow
     # him, fight and kill the monsters they meet
@@ -293,12 +313,13 @@ SCENARIOS = [
              check_coopbots, [], dark=('cbhost',)),
     # Recording a network game: the client starts recording mid-game
     # (R:netdemo), walks and fires, stops; the demo then plays back
-    Scenario('netrecord', [('rhost', ['--autotest', 'host:e1m1', '{out}/rhost', '--demo', 'W:14,S,Q', '-port', '26005',
-                                      '-bots', '1', '-spawnspot', '2'], 0),
+    Scenario('netrecord', [('rhost', ['--autotest', 'host:e1m1', '{out}/rhost', '--demo',
+                                      JOINED + 'S,' + LEFT + 'Q', '-port', '26005', '-bots', '1',
+                                      '-spawnspot', '2'], 0),
                            ('rclient', ['--autotest', 'connect:127.0.0.1:26005', '{out}/rclient', '--demo',
-                                        'W:2,R:netdemo,W:1,V:1;0;0,W:2,V:0;0;0,X,W:2,S,R,Q'], 3),
+                                        'WL:Connected,W:1.5,R:netdemo,W:1,V:1;0;0,W:1,V:0;0;0,X,W:3.5,S,R,Q'], 3),
                            ('rplay', ['--autotest', 'castle-config:/netdemo.dem', '{out}/rplay', '--demo',
-                                      'W:0.5,S,W:4,S,Q'], 16)],
+                                      'W:0.5,S,W:4,S,Q'], 'rclient')],
              # -spawnspot: the host and the client start at fixed, lit spots
              check_netrecord, [], dark=('rhost',)),
     # Chat: a client says something, everyone gets it; the host answers
@@ -311,16 +332,16 @@ SCENARIOS = [
     # Player names and colors: a coop host and a client, each with its
     # -name and -color; the client turns to the host's player
     Scenario('names', [('nhost', ['-name', 'Ranger', '-color', '4', '12', '--autotest', 'host:e1m1', '{out}/nhost',
-                                  '--demo', 'W:9,S,Q', '-port', '26008', '-coop'], 0),
+                                  '--demo', JOINED + 'W:2,S,' + LEFT + 'Q', '-port', '26008', '-coop'], 0),
                        ('nclient', ['-name', 'Scout', '-color', '13', '3', '--autotest', 'connect:127.0.0.1:26008',
-                                    '{out}/nclient', '--demo', 'W:4,A:0,P:-10,W:0.5,S,SB,Q'], 2)],
+                                    '{out}/nclient', '--demo', 'WL:Connected,W:2,A:0,P:-10,W:0.5,S,SB,Q'], 2)],
              check_names, [], frame_checks=frames_names),
     # Teamplay: a red host and a blue client with three bots, who even the
     # teams and fight only the other one
     Scenario('teamplay', [('thost', ['-name', 'Ranger', '-color', '4', '4', '-teamplay', '1', '--autotest', 'host:e1m1',
-                                     '{out}/thost', '--demo', 'W:30,SB,S,Q', '-port', '26009', '-bots', '3'], 0),
+                                     '{out}/thost', '--demo', JOINED + 'W:15,' + LEFT + 'SB,S,Q', '-port', '26009', '-bots', '3'], 0),
                           ('tclient', ['-name', 'Scout', '-color', '13', '13', '--autotest', 'connect:127.0.0.1:26009',
-                                       '{out}/tclient', '--demo', 'W:25,SB,S,Q'], 2)],
+                                       '{out}/tclient', '--demo', 'WL:Connected,W:22,SB,S,Q'], 2)],
              check_teamplay, [], dark=('thost', 'tclient')),
     # Map records: E1M1 finished after a walk, then straight away (a new
     # best time), listed in the console and in Map Warp's hint
@@ -343,17 +364,27 @@ SCENARIOS = [
                                   'W:1,Y,G:550;-318;-920,W:0.6,S,G:480;46;-352,W:0.4,CMD:r_waterwarp 0,'
                                   'G:550;-318;-920,W:0.6,S,Q'], 0),
                        # the models take the light of the level, a shot lights
-                       # the weapon, r_modellight 0 is full bright again
+                       # the weapon, r_modellight 0 is full bright again; then
+                       # from a spot with items and monsters in view (culled
+                       # models are not lit)
                        ('mlight', ['--autotest', 'e1m1', '{out}/mlight', '--demo',
                                    'W:1,CMD:r_modellight,X,W:0.4,CMD:r_modellight,CMD:r_modellight 0,W:0.5,'
                                    'CMD:r_modellight,P:-35,X,W:0.5,CMD:r_decals,S,CMD:r_decals 0,X,W:0.5,'
-                                   'CMD:r_decals,Q'], 0),
+                                   'CMD:r_decals,CMD:r_modellight 1,Y,' + LIT_SPOT + 'Q'], 0),
                        ('mlqc', ['--autotest', 'qc:e1m1', '{out}/mlqc', '--demo',
-                                 'W:1,CMD:r_modellight,P:-35,X,W:0.5,CMD:r_decals,S,Q'], 0),
+                                 'W:1,CMD:r_modellight,P:-35,X,W:0.5,CMD:r_decals,S,Y,' + LIT_SPOT + 'Q'], 0),
                        ('mldemo', ['--autotest', 'demo1.dem', '{out}/mldemo', '--demo',
                                    'W:3,CMD:r_modellight,S,Q'], 0),
                        ('wqc', ['--autotest', 'qc:e1m1', '{out}/wqc', '--demo',
-                                'W:1,Y,G:550;-318;-920,W:0.6,S,Q'], 0)],
+                                'W:1,Y,G:550;-318;-920,W:0.6,S,Q'], 0),
+                       # Options > Graphics with a pad: the menu wraps upwards
+                       # to Options, then to Graphics; the light on models and
+                       # the marks go off, which the console then reports
+                       ('gfxmenu', ['--autotest', 'e1m1', '{out}/gfxmenu', '--demo',
+                                    'W:0.5,GB:start,W:0.5,' + 'GB:up,W:0.3,' * 3 + 'GB:south,W:0.5,' +
+                                    'GB:up,W:0.3,' * 3 + 'GB:south,W:0.5,S,GB:south,W:0.4,GB:down,W:0.3,'
+                                    'GB:south,W:0.4,S,GB:east,W:0.4,GB:east,W:0.4,GB:east,W:0.5,'
+                                    'CMD:r_modellight,CMD:r_decals,CMD:r_waterwarp,Q'], 0)],
              check_video, [], frame_checks=frames_video),
     # A mod's effectinfo.txt draws the shotgun's impacts in QuakeC mode
     # (and not with r_effectinfo 0)
@@ -377,10 +408,11 @@ SCENARIOS = [
     # sets the frag limit, adds a bot, kicks the client and changes the map;
     # the client is told and cannot run host commands itself
     Scenario('hostcmd', [('khost', ['--autotest', 'host:e1m1', '{out}/khost', '--demo',
-                                    'W:6,CMD:status,CMD:kick Raven,CMD:fraglimit 5,CMD:addbot,W:6,CMD:kick Scout,W:1,'
+                                    'WL:is "Scout",W:1,CMD:status,CMD:kick Raven,CMD:fraglimit 5,CMD:addbot,W:4,'
+                                    'CMD:kick Scout,W:1,'
                                     'CMD:status,CMD:map start,W:4,S,CMD:status,Q', '-port', '26012', '-bots', '2'], 0),
                          ('kclient', ['-name', 'Scout', '--autotest', 'connect:127.0.0.1:26012', '{out}/kclient',
-                                      '--demo', 'W:5,SAY:/kick Wolf,W:4,SB,W:8,S,Q'], 2)],
+                                      '--demo', 'WL:fraglimit to 5,SAY:/kick Wolf,W:1,SB,WL:Connection ended,W:1,S,Q'], 2)],
              check_hostcmd, [], dark=('khost', 'kclient')),
     # Deathmatch rules: a time limit of 12 s ends E1M1, a press leaves the
     # intermission and the rotation (e1m1,start) picks the next map; the
@@ -528,6 +560,7 @@ def main():
             continue
         out_dir = os.path.join(args.out, scenario.name)
         shutil.rmtree(out_dir, ignore_errors=True)
+        shutil.rmtree(out_dir + '_try1', ignore_errors=True)
         os.makedirs(out_dir)
         print('=== %s' % scenario.name, flush=True)
         started = time.time()
@@ -538,7 +571,9 @@ def main():
             for ok, description in results:
                 if not ok:
                     print('  retry after: %s' % description)
-            shutil.rmtree(out_dir, ignore_errors=True)
+            # the first try's logs and screenshots stay, next to the retry's
+            shutil.rmtree(out_dir + '_try1', ignore_errors=True)
+            shutil.move(out_dir, out_dir + '_try1')
             os.makedirs(out_dir)
             results = play(args, out_dir, scenario)
         for ok, description in results:

@@ -37,14 +37,14 @@ More options, by topic (details in [REFERENCE.md](REFERENCE.md)):
 
 ## Console
 
-`~` opens the developer console; `help` lists the commands of the view you are in (the settings work everywhere; QuakeC mode adds `map`, `god`, `give`, `profile` and `effect`, a network game the host's commands, a demo photo mode's). The ones used most:
+`~` opens the developer console; Tab completes a command's name (and lists the names when several start alike); `help` lists the commands of the view you are in (the settings work everywhere; QuakeC mode adds `map`, `god`, `give`, `profile` and `effect`, a network game the host's commands, a demo photo mode's). The ones used most:
 
 | Command | What it does |
 | --- | --- |
 | `map <name>`, `maps`, `maps_play <id>` | Change the level; list and play Map Browser releases |
 | `god`, `give all`, `killall` | Cheats (not in deathmatch) |
 | `save <slot>`, `load <slot>`, `saves` | Savegames |
-| `fov`, `gamma`, `fog`, `sky`, `shadows`, `gl_texturemode`, `gl_texture_anisotropy`, `vid_fsaa`, `r_waterwarp`, `r_modellight`, `r_decals` | Video |
+| `fov`, `gamma`, `fog`, `sky`, `shadows`, `gl_texturemode`, `gl_texture_anisotropy`, `vid_fsaa`, `r_waterwarp`, `r_modellight`, `r_decals`, `r_effectinfo` | Video (the last four are also in Options > Graphics, and saved) |
 | `captions`, `hud_contrast`, `reduced_flashes`, `lang` | Accessibility and language |
 | `horde`, `speedrun`, `ghost`, `records`, `photo` | Game modes and tools |
 | `name`, `color`, `lan`, `lan_join <n>` | Multiplayer |

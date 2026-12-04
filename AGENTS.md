@@ -60,7 +60,7 @@ Pascal pitfalls met here: fields must come before methods in a class section; a 
 
 ## Releasing
 
-Tag pushes are not used. Merge the branch into `main` with a pull request once its Build and Web workflows are green, then run the `Build` workflow on `main` with the input `release_tag` = `vX.Y.Z`: it tests, packages Windows, Linux, macOS (x86_64, aarch64) and Android, and publishes the release with five files. Dispatch only after the merge succeeded. If a scenario fails in the release run, fix it on the branch, merge and dispatch again.
+Tag pushes are not used. Merge the branch into `main` with a pull request once its Build and Web workflows are green, then run the `Build` workflow on `main` with the input `release_tag` = `vX.Y.Z`: it tests, packages Windows, Linux, macOS (x86_64, aarch64) and Android, and publishes the release with five files and the `docs/HISTORY.md` entries added since the last tag as its text (`tools/release_notes.py`). A newer push to a working branch cancels that branch's older Build run. Dispatch only after the merge succeeded. If a scenario fails in the release run, fix it on the branch, merge and dispatch again.
 
 ## Related work: Castle Game Engine Vulkan renderer
 
