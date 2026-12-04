@@ -109,6 +109,10 @@ msgstr ""
 msgid "  r_effectinfo <0|1> - A mod's effectinfo.txt draws the explosions, impacts and trails"
 msgstr ""
 
+#: code/gameconsole.pas
+msgid "  r_lerplightstyles <0|1> - Flickering and pulsing lights change smoothly"
+msgstr ""
+
 #: code/gameinput.pas
 msgid "Move forward"
 msgstr ""

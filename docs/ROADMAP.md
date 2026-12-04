@@ -392,7 +392,7 @@ Proposals from the work on Phase 18: the limits its items were finished with, wh
   - `r_modellight`, `r_decals`, `r_waterwarp` and `r_effectinfo` are console commands only. Add them to the Options menu and save them like the other video options.
 - [x] **Console Completion**:
   - Tab completes a command from the settings table and the view's own table (the tables have every name), and shows the matches when there are several.
-- [ ] **Smooth Lightstyles**:
+- [x] **Smooth Lightstyles**:
   - Flickering and pulsing lights step ten times a second. Blend between two steps (`r_lerplightstyles`), as later engines do.
 
 **Tests and releases**

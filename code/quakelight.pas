@@ -6,7 +6,7 @@ unit QuakeLight;
 interface
 
 uses
-  SysUtils, Classes, Generics.Collections,
+  SysUtils, Classes, Math, Generics.Collections,
   CastleVectors, CastleScene, CastleTransform, CastleColors, CastleLog,
   QuakeBsp, QuakePak;
 
@@ -42,6 +42,7 @@ type
     FStylePatterns: array[0..63] of String;
     FStyleFrames: array[0..63] of Integer;
     FStyleTimer: Single;
+    FBlendedValues: Int64;
     FMuzzleLight: TCastlePointLight;
     FMuzzleTimer: Single;
     FAmbientSun: TCastleDirectionalLight;
@@ -73,6 +74,11 @@ type
 
     { Get current intensity multiplier for a lightstyle (0.0 .. 2.0) }
     function GetStyleMultiplier(const Style: Integer): Single;
+    { The styles whose pattern has a step small enough to be blended
+      (LightStyleLerp), for the console's reply }
+    function BlendedStyles: Integer;
+    { How many values GetStyleMultiplier gave between two steps }
+    property BlendedValues: Int64 read FBlendedValues;
     { Replace a lightstyle pattern (svc_lightstyle); '' restores the default }
     procedure SetStyle(const Style: Integer; const Pattern: String);
     { The standard patterns again (after a demo changed them) }
@@ -93,6 +99,11 @@ function CgeToQuake(const V: TVector3): TVector3; inline;
 
 var
   Lighting: TQuakeLighting;
+  { r_lerplightstyles: a flickering or pulsing light goes from one step of
+    its pattern to the next in quarters of the tenth of a second, where the
+    step is under half of the normal brightness (a strobe stays abrupt, as
+    with QuakeSpasm's r_lerplightstyles 1) }
+  LightStyleLerp: Boolean = True;
 
 implementation
 
@@ -176,11 +187,17 @@ begin
   Result := FLights.Count;
 end;
 
+const
+  { The largest step of a pattern that is blended ('m', normal light, is 1) }
+  LerpMaxStep = 0.5;
+
 function TQuakeLighting.GetStyleMultiplier(const Style: Integer): Single;
 var
   Pat: String;
   Frame: Integer;
   Ch: Char;
+  Next: Single;
+  Quarter: Integer;
 begin
   Result := 1.0;
   if (Style < 0) or (Style > High(FStylePatterns)) then
@@ -194,6 +211,38 @@ begin
   Ch := Pat[Frame + 1];
   { 'a' is 0.0, 'm' is 1.0, 'z' is 2.0 }
   Result := (Ord(Ch) - Ord('a')) / (Ord('m') - Ord('a'));
+  if LightStyleLerp and (Length(Pat) > 1) then
+  begin
+    Next := (Ord(Pat[(Frame + 1) mod Length(Pat) + 1]) - Ord('a')) / (Ord('m') - Ord('a'));
+    { Quarters: the lightmap shaders get a style's value four times a
+      step, not every frame }
+    Quarter := Min(Floor(FStyleTimer / 0.1 * 4), 3);
+    if (Quarter > 0) and (Next <> Result) and (Abs(Next - Result) < LerpMaxStep) then
+    begin
+      Result := Result + (Next - Result) * Quarter / 4;
+      Inc(FBlendedValues);
+    end;
+  end;
+end;
+
+function TQuakeLighting.BlendedStyles: Integer;
+var
+  I, K: Integer;
+  Pat: String;
+  Blends: Boolean;
+begin
+  Result := 0;
+  for I := 0 to High(FStylePatterns) do
+  begin
+    Pat := FStylePatterns[I];
+    Blends := False;
+    for K := 1 to Length(Pat) do
+      if (Pat[K] <> Pat[K mod Length(Pat) + 1]) and
+         (Abs(Ord(Pat[K]) - Ord(Pat[K mod Length(Pat) + 1])) / (Ord('m') - Ord('a')) < LerpMaxStep) then
+        Blends := True;
+    if Blends then
+      Inc(Result);
+  end;
 end;
 
 procedure TQuakeLighting.SetStyle(const Style: Integer; const Pattern: String);
@@ -315,6 +364,7 @@ var
   I: Integer;
   DynLight: TQuakeDynamicLight;
   Mult: Single;
+  Ticked: Boolean;
 begin
   { Advance lightstyles at 10 Hz (Quake's lightstyle tic rate is 0.1s) }
   FStyleTimer := FStyleTimer + SecondsPassed;
@@ -324,8 +374,13 @@ begin
     for I := 0 to High(FStylePatterns) do
       if Length(FStylePatterns[I]) > 1 then
         FStyleFrames[I] := (FStyleFrames[I] + 1) mod Length(FStylePatterns[I]);
+    Ticked := True;
+  end else
+    Ticked := False;
 
-    { Apply intensity animation to dynamic lights }
+  { Apply intensity animation to dynamic lights: at every step, and in
+    between when the steps are blended }
+  if Ticked or LightStyleLerp then
     for DynLight in FLights do
     begin
       if DynLight.StyleIndex > 0 then
@@ -334,7 +389,6 @@ begin
         DynLight.LightNode.Intensity := DynLight.BaseIntensity * Mult;
       end;
     end;
-  end;
 
   for I := 0 to MaxDLights - 1 do
     if FDLights[I].TimeLeft > 0 then

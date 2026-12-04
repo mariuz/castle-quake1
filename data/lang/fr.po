@@ -1270,3 +1270,6 @@ msgstr "Effets des mods"
 
 msgid "Back to Options"
 msgstr "Retour aux options"
+
+msgid "  r_lerplightstyles <0|1> - Flickering and pulsing lights change smoothly"
+msgstr "  r_lerplightstyles <0|1> - Les lumières qui vacillent ou pulsent changent en douceur"

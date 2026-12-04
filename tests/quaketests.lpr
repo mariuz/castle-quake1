@@ -598,6 +598,36 @@ begin
   end;
 end;
 
+procedure TestLightStyleLerp;
+var
+  L: TQuakeLighting;
+  Was: Boolean;
+begin
+  Was := LightStyleLerp;
+  L := TQuakeLighting.Create;
+  try
+    { 'a' is 0, 'e' a third of normal light: a step small enough to blend }
+    L.SetStyle(40, 'ae');
+    { 'a' to 'z': a strobe, which stays abrupt }
+    L.SetStyle(41, 'az');
+    LightStyleLerp := True;
+    CheckNear(0, L.GetStyleMultiplier(40), 1e-4, 'the first step at its start');
+    L.Update(0.055, TVector3.Zero);
+    CheckNear(1 / 6, L.GetStyleMultiplier(40), 1e-4, 'half way to the next step (in quarters)');
+    CheckNear(0, L.GetStyleMultiplier(41), 1e-4, 'a strobe is not blended');
+    LightStyleLerp := False;
+    CheckNear(0, L.GetStyleMultiplier(40), 1e-4, 'r_lerplightstyles 0: the step as it is');
+    LightStyleLerp := True;
+    L.Update(0.05, TVector3.Zero);
+    CheckNear(1 / 3, L.GetStyleMultiplier(40), 1e-4, 'the next step after a tenth of a second');
+    CheckNear(2 + 1 / 12, L.GetStyleMultiplier(41), 1e-4, 'the strobe on');
+    Check(L.BlendedStyles >= 2, Format('the standard patterns have steps to blend (%d styles)', [L.BlendedStyles]));
+  finally
+    L.Free;
+    LightStyleLerp := Was;
+  end;
+end;
+
 procedure TestModelLight;
 var
   Bsp: TQuakeBsp;
@@ -2946,6 +2976,7 @@ begin
   TestConsoleCompletion;
   TestOptions;
   TestModelLight;
+  TestLightStyleLerp;
   TestDecals;
   TestMd3;
   TestIqm;

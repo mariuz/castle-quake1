@@ -119,6 +119,7 @@ SCENARIOS = [
     Scenario('quakec', [('qc', ['--autotest', 'qc:e1m1', '{out}/qc', '--demo', 'W:1,E,S,Q'], 0),
                         ('qcglide', ['--autotest', 'qc:e1m1', '{out}/qcglide', '--demo',
                                      'W:1,Y,X,W:1,X,W:2,S,W:0.05,S,W:0.05,S,CMD:profile,CMD:help,CMD:god,TAB:prof,'
+                                     'CMD:r_lerplightstyles,'
                                      'CMD:map nosuchmap,CMD:map e1m2,W:1,S,Q'], 0),
                         # the same fight recorded and played back: the demo
                         # carries the step flag and the monsters glide there too

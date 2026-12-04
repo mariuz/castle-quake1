@@ -35,7 +35,7 @@ implementation
 
 uses
   Math, CastleLog,
-  GameVideo, GameTranslate, QuakePalette, QuakeProgs, QuakeCaptions, QuakeModelLight, QuakeDecals;
+  GameVideo, GameTranslate, QuakePalette, QuakeProgs, QuakeCaptions, QuakeModelLight, QuakeDecals, QuakeLight;
 
 function IsOn(const Args: String): Boolean;
 begin
@@ -115,6 +115,8 @@ begin
     Value := @ModelLight
   else if Cmd = 'r_decals' then
     Value := @DecalsEnabled
+  else if Cmd = 'r_lerplightstyles' then
+    Value := @LightStyleLerp
   else
     Value := @ProgsExtensions;
   if Args <> '' then
@@ -129,6 +131,9 @@ begin
     Result := Result + ' (' + ModelLightStats + ')';
   if Cmd = 'r_decals' then
     Result := Result + Format(' (%d decals, %d made)', [Decals.Count, Decals.Made]);
+  if (Cmd = 'r_lerplightstyles') and (Lighting <> nil) then
+    Result := Result + Format(' (%d styles with steps to blend, %d values between steps)',
+      [Lighting.BlendedStyles, Lighting.BlendedValues]);
 end;
 
 const
@@ -160,7 +165,8 @@ const
     (Names: 'r_effectinfo';
      Help: '  r_effectinfo <0|1> - A mod''s effectinfo.txt draws the explosions, impacts and trails';
      Run: @CmdSwitch),
-    (Names: ''; Help: ''; Run: nil)
+    (Names: 'r_lerplightstyles';
+     Help: '  r_lerplightstyles <0|1> - Flickering and pulsing lights change smoothly'; Run: @CmdSwitch)
   );
 
 function RunSettingsCommand(const Cmd, Args: String; out Reply: String): Boolean;

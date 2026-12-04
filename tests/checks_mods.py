@@ -221,6 +221,11 @@ def check_quakec(logs):
     result.append((bool(shown) and int(shown[-1][0]) > 1000 and int(shown[-1][1]) * 10 < int(shown[-1][0]),
                    'an entity\'s model is looked up once, not every frame (%s)'
                    % ('%s shown, %s lookups' % shown[-1] if shown else 'no line')))
+    m = re.search(r'r_lerplightstyles 1 \((\d+) styles with steps to blend, (\d+) values between steps\)',
+                  logs['qcglide'])
+    result.append((m is not None and int(m.group(1)) >= 5 and int(m.group(2)) > 100,
+                   'flickering lights are blended between their steps (%s)'
+                   % ('%s styles, %s values' % m.groups() if m else 'no line')))
     return result
 
 
