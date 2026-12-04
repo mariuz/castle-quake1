@@ -117,6 +117,10 @@ msgstr ""
 msgid "  r_coloreddlights <0|1> - Explosions, lightning and effects light the level in their color"
 msgstr ""
 
+#: code/gameconsole.pas
+msgid "  r_shadows <0|1> - A soft shadow under monsters and items (lightmap lighting)"
+msgstr ""
+
 #: code/gameinput.pas
 msgid "Move forward"
 msgstr ""

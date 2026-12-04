@@ -101,7 +101,7 @@ LEFT = 'WL:) left,'
 # A shot at E1M1's first door from in front of it, then a walk into it: the
 # door opens and takes the marks along
 DOOR_SHOT = 'G:340;40;-576,A:180,P:0,W:0.6,X,W:0.4,V:1;0;0,W:1.5,V:0;0;0,CMD:r_decals,S,'
-LIT_SPOT = 'G:1392;-386;-824,A:75,W:0.5,CMD:r_modellight,'
+LIT_SPOT = 'G:1392;-386;-824,A:75,W:0.5,CMD:r_modellight,CMD:r_shadows,'
 
 SCENARIOS = [
     Scenario('e1m1_finish', [('finish', ['--autotest', 'e1m1', '{out}/finish', '--demo',

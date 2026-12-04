@@ -47,7 +47,7 @@ function ModelLightStats: String;
 implementation
 
 uses
-  Math, QuakeLight;
+  Math, CastleTransform, CastleCameras, CastleBoxes, QuakeLight, QuakeGeometry, QuakeBlobShadows;
 
 type
   { Owned by its scene, so it goes with it }
@@ -56,6 +56,8 @@ type
     Material: TUnlitMaterialNode;
     FullBright: Boolean;
     Current: TVector3;
+    { Of its blob shadow (0: not measured yet) }
+    ShadowRadius: Single;
     destructor Destroy; override;
   end;
 
@@ -135,6 +137,30 @@ begin
     Result.Data[I] := EnsureRange(Result.Data[I], ModelLightMin, ModelLightMax);
 end;
 
+{ The spot under a model: not for the weapon in the player's hand (a child
+  of the camera), half the model's width }
+procedure AddBlobShadow(const Tag: TModelLightTag; const Scene: TCastleScene; const QuakePos: TVector3);
+var
+  T: TCastleTransform;
+  Box: TBox3D;
+begin
+  T := Scene;
+  while T <> nil do
+  begin
+    if T is TCastleCamera then
+      Exit;
+    T := T.Parent;
+  end;
+  if Tag.ShadowRadius = 0 then
+  begin
+    Box := Scene.LocalBoundingBox;
+    if Box.IsEmpty then
+      Exit;
+    Tag.ShadowRadius := EnsureRange(Max(Box.SizeX, Box.SizeZ) * 0.6, 10, 36);
+  end;
+  BlobShadows.Add(QuakePos, Tag.ShadowRadius);
+end;
+
 procedure UpdateModelLights(const Bsp: TQuakeBsp; const SecondsPassed: Single);
 var
   I: Integer;
@@ -142,12 +168,19 @@ var
   Scene: TCastleScene;
   Target, Pos: TVector3;
   Blend, Sum: Single;
+  Shadows: Boolean;
 begin
+  { The lightmap mode has no shadow maps: a spot under each model }
+  Shadows := BlobShadowsEnabled and WorldLightmaps and (Bsp <> nil);
+  BlobShadows.BeginFrame;
   StatScenes := 0;
   StatDynamic := 0;
   StatMean := 0;
   if Tags = nil then
+  begin
+    BlobShadows.EndFrame;
     Exit;
+  end;
   Sum := 0;
   { The light follows in about a tenth of a second: no popping when a
     model crosses a lightmap texel }
@@ -159,11 +192,13 @@ begin
     { Not the ones the view culled: they take their light when they show }
     if (Scene.World = nil) or not Scene.Exists or not Scene.Visible then
       Continue;
+    Pos := Scene.WorldTransform.MultPoint(TVector3.Zero);
+    if Shadows and not Tag.FullBright then
+      AddBlobShadow(Tag, Scene, CgeToQuake(Pos));
     if Tag.FullBright or not ModelLight then
       Target := Vector3(1, 1, 1)
     else
     begin
-      Pos := Scene.WorldTransform.MultPoint(TVector3.Zero);
       Target := ModelLightAt(Bsp, CgeToQuake(Pos));
       if not DynamicLightAt(Pos).IsZero then
         Inc(StatDynamic);
@@ -178,6 +213,7 @@ begin
       Tag.Material.EmissiveColor := Target;
     end;
   end;
+  BlobShadows.EndFrame;
   if StatScenes > 0 then
     StatMean := Sum / StatScenes;
   if StatDynamic > StatDynamicPeak then

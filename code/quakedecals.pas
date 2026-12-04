@@ -83,6 +83,9 @@ type
       mark moves with its model and goes when the model is not listed. }
     procedure BeginMovers;
     procedure AddMover(const Model: Integer; const QuakeOffset: TVector3);
+    { The floor under P (Quake coordinates) within Reach: of the level or
+      of a door or lift of this frame (the blob shadows) }
+    function FloorBelow(const P: TVector3; const Reach: Single; out Hit, Normal: TVector3): Boolean;
     procedure Update(const SecondsPassed: Single);
     { The level goes: its decals too }
     procedure Clear;
@@ -231,6 +234,14 @@ begin
       MoverOffset := FMovers[K].Offset;
       Result := True;
     end;
+end;
+
+function TQuakeDecals.FloorBelow(const P: TVector3; const Reach: Single; out Hit, Normal: TVector3): Boolean;
+var
+  Mover: Integer;
+  MoverOffset: TVector3;
+begin
+  Result := (WorldBsp <> nil) and FindSurface(P, Reach, True, Hit, Normal, Mover, MoverOffset);
 end;
 
 function TQuakeDecals.FindMover(const Model: Integer; out MoverOffset: TVector3): Boolean;

@@ -13,7 +13,7 @@ uses
   CastleKeysMouse, CastleConfig, CastleTransform, CastleGameControllers,
   QuakePak, QuakePalette, QuakeMdl, QuakeRecords, QuakeSprite, CastleScene, X3DNodes, QuakeBsp, QuakePhysics, QuakeProgs, QuakeSaveGame, QuakeDemo, GameInput, GameVideo, GameScreen, QuakeWebSocketRelay, CastleInternalSoundFile,
   QuakeRandomMap, QuakeCaptions, QuakeMapBrowser, GameTranslate, QuakeNet, Sockets, GameFontUi,
-  CastleUnicode, ZStream, StrUtils, QuakeEffectInfo, QuakeEffectParticles, QuakeQcGame, GameConsole, GameLogWatch, GameOptions, QuakeModelLight, QuakeLight, QuakeDecals, QuakeComplete, CastleImages;
+  CastleUnicode, ZStream, StrUtils, QuakeEffectInfo, QuakeEffectParticles, QuakeQcGame, GameConsole, GameLogWatch, GameOptions, QuakeModelLight, QuakeLight, QuakeDecals, QuakeBlobShadows, QuakeComplete, CastleImages;
 
 var
   Checks, Failures: Integer;
@@ -748,6 +748,17 @@ begin
     D.BeginMovers;
     D.Update(0.1);
     Check(D.Count = 0, 'it goes with a door that is not there any more');
+    { Blob shadows ask the decals for the floor under a model }
+    Decals.WorldBsp := Bsp;
+    BlobShadows.BeginFrame;
+    Check(BlobShadows.Add(Vector3(480, -352, 88), 16), 'a shadow under a model standing at E1M1''s start');
+    Check(not BlobShadows.Add(Vector3(480, -352, 88 + 300), 16), 'none under one high in the air');
+    BlobShadowsEnabled := False;
+    Check(not BlobShadows.Add(Vector3(480, -352, 88), 16), 'none with r_shadows 0');
+    BlobShadowsEnabled := True;
+    BlobShadows.EndFrame;
+    Check((BlobShadows.Count = 1) and (BlobShadows.Models = 3), 'one shadow of three models counted');
+    Decals.WorldBsp := nil;
     D.Add(dkBullet, Floor);
     D.Clear;
     Check((D.Count = 0) and (D.WorldBsp = nil), 'a level change clears them');

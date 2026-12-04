@@ -1276,3 +1276,6 @@ msgstr "  r_lerplightstyles <0|1> - Le luci che tremolano o pulsano cambiano dol
 
 msgid "  r_coloreddlights <0|1> - Explosions, lightning and effects light the level in their color"
 msgstr "  r_coloreddlights <0|1> - Esplosioni, fulmini ed effetti illuminano il livello con il loro colore"
+
+msgid "  r_shadows <0|1> - A soft shadow under monsters and items (lightmap lighting)"
+msgstr "  r_shadows <0|1> - Un'ombra morbida sotto i mostri e gli oggetti (illuminazione a lightmap)"

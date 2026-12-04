@@ -386,7 +386,7 @@ Proposals from the work on Phase 18: the limits its items were finished with, wh
 **Features**
 - [ ] **Model Tags and Skins**:
   - MD3 tags (a weapon in a hand, a head on a body) and the several skins of MD3 and IQM models, chosen by the entity's `skin`.
-- [ ] **Blob Shadows**:
+- [x] **Blob Shadows**:
   - A soft dark spot under monsters and items in the lightmap mode (`r_shadows`), which has no shadow maps: the decals' quad on the floor under the model.
 - [x] **Graphics Options in the Menu**:
   - `r_modellight`, `r_decals`, `r_waterwarp` and `r_effectinfo` are console commands only. Add them to the Options menu and save them like the other video options.

@@ -454,6 +454,11 @@ def check_video(logs):
     result.append((len(marks) == 1 and int(marks[0][0]) >= 3 and int(marks[0][1]) >= 10,
                    'on a door too, which takes them along (%s)'
                    % ('%s on the door, %s moves' % marks[0] if marks else 'no line')))
+    for name, what in (('mlight', 'the play view'), ('mlqc', 'QuakeC mode')):
+        m = re.search(r'r_shadows 1 \((\d+) shadows under (\d+) models\)', logs[name])
+        result.append((m is not None and 5 <= int(m.group(1)) <= int(m.group(2)),
+                       'a soft shadow lies under the monsters and items in %s (%s)'
+                       % (what, '%s under %s models' % m.groups() if m else 'no line')))
     for name, what in (('mlqc', 'QuakeC mode'), ('mldemo', 'a demo')):
         other = re.findall(lit_re, logs[name])
         result.append((len(other) >= 1 and (5 <= int(other[-1][1]) <= 20 or name == 'mldemo') and

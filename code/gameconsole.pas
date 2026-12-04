@@ -35,7 +35,7 @@ implementation
 
 uses
   Math, CastleLog,
-  GameVideo, GameTranslate, QuakePalette, QuakeProgs, QuakeCaptions, QuakeModelLight, QuakeDecals, QuakeLight;
+  GameVideo, GameTranslate, QuakePalette, QuakeProgs, QuakeCaptions, QuakeModelLight, QuakeDecals, QuakeLight, QuakeBlobShadows;
 
 function IsOn(const Args: String): Boolean;
 begin
@@ -119,6 +119,8 @@ begin
     Value := @LightStyleLerp
   else if Cmd = 'r_coloreddlights' then
     Value := @DLightColors
+  else if Cmd = 'r_shadows' then
+    Value := @BlobShadowsEnabled
   else
     Value := @ProgsExtensions;
   if Args <> '' then
@@ -140,10 +142,12 @@ begin
   if (Cmd = 'r_coloreddlights') and (Lighting <> nil) then
     Result := Result + Format(' (%d dynamic lights, %d with a color)',
       [Lighting.DLightsAdded, Lighting.DLightsColored]);
+  if Cmd = 'r_shadows' then
+    Result := Result + Format(' (%d shadows under %d models)', [BlobShadows.Count, BlobShadows.Models]);
 end;
 
 const
-  Commands: array[0..14] of TSettingsCommand = (
+  Commands: array[0..15] of TSettingsCommand = (
     (Names: 'fov'; Help: '  fov <degrees>  - Field of view at 4:3 (wider screens see more)'; Run: @CmdVideo),
     (Names: 'gamma'; Help: '  gamma <0.4..1.5> - Brightness, lower is brighter'; Run: @CmdVideo),
     (Names: 'cl_bob r_drawviewmodel';
@@ -175,7 +179,9 @@ const
      Help: '  r_lerplightstyles <0|1> - Flickering and pulsing lights change smoothly'; Run: @CmdSwitch),
     (Names: 'r_coloreddlights';
      Help: '  r_coloreddlights <0|1> - Explosions, lightning and effects light the level in their color';
-     Run: @CmdSwitch)
+     Run: @CmdSwitch),
+    (Names: 'r_shadows';
+     Help: '  r_shadows <0|1> - A soft shadow under monsters and items (lightmap lighting)'; Run: @CmdSwitch)
   );
 
 function RunSettingsCommand(const Cmd, Args: String; out Reply: String): Boolean;

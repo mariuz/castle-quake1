@@ -9,7 +9,7 @@ uses
   SysUtils, Classes, Generics.Collections, Math,
   CastleVectors, CastleTransform, CastleScene, CastleColors, CastleUtils, CastleImages,
   CastleRenderOptions, X3DNodes,
-  QuakeDecals;
+  QuakeDecals, QuakeBlobShadows;
 
 type
   { Particle type kinds }
@@ -153,6 +153,7 @@ end;
 procedure TQuakeParticleManager.SetParent(const AParent: TCastleTransform);
 begin
   Decals.SetParent(AParent);
+  BlobShadows.SetParent(AParent);
   Clear;
   FreeAndNil(FScene);
   FParent := AParent;
