@@ -350,6 +350,11 @@ def prepare_fxmod(out_dir):
         f.write(iqm_bytes([('textures/md3test/red.tga', held, faces),
                            ('textures/md3test/blue', [(x, y, z + 14, s, t, 1) for x, y, z, s, t, j in held], faces)]))
     Image.new('RGB', (16, 8), (220, 30, 30)).save(os.path.join(tex, 'red.tga'))
+    # a second skin of the soldier in a .skin file: its upper surface green
+    # (a texture of another size), a tag's line and a comment to skip
+    with open(os.path.join(d, 'progs', 'soldier.mdl_1.skin'), 'w') as f:
+        f.write('// skin 1\ntag_weapon,\nSurface1,textures/md3test/green.tga\n')
+    Image.new('RGB', (4, 4), (30, 220, 30)).save(os.path.join(tex, 'green.tga'))
     Image.new('RGB', (8, 8), (30, 30, 220)).save(os.path.join(tex, 'blue.tga'))
 
 
@@ -380,6 +385,9 @@ def check_fxmod(logs):
     net = [int(x) for x in re.findall(r'Effect particles: \d+ drawn, \d+ made by (\d+) effect calls', logs['fxnet'])]
     result.append((len(net) == 1 and net[0] >= 1,
                    'a network game draws the shotgun\'s impacts from it too (%s calls)' % net))
+    result.append(('Model "soldier": 2 skins from its .skin files' in on
+                   and 'Loaded model "soldier": 2 frames, 2 skins' in on,
+                   'the MD3 soldier has a second skin from its .skin file'))
     md3 = re.search(r'MD3 "soldier": 2 surfaces joined \((\d+) vertices, (\d+) triangles, textures (\d+) x (\d+)\)', on)
     result.append((md3 is not None and md3.groups() == ('8', '8', '24', '8') and 'no texture' not in on,
                    'the mod\'s MD3 soldier loads with its two textures side by side (%s)'

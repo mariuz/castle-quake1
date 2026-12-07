@@ -386,8 +386,10 @@ Proposals from the work on Phase 18: the limits its items were finished with, wh
   - The entity renderer asks the model manager for each entity's model by name every frame (a lower-cased path, the pak's variant). Keep the model with the visual and ask again only when the name changes.
 
 **Features**
-- [ ] **Model Tags and Skins**:
-  - MD3 tags (a weapon in a hand, a head on a body) and the several skins of MD3 and IQM models, chosen by the entity's `skin`.
+- [x] **Skins of MD3 and IQM Models**:
+  - The several skins of MD3 and IQM models, chosen by the entity's `skin`: `<model>_<n>.skin` files, or the further shaders of an MD3's surfaces.
+- [ ] **Model Tags**:
+  - MD3 tags (a weapon in a hand, a head on a body): read them per frame and attach an entity to another one's tag (`setattachment`, DP_GFX_QUAKE3MODELTAGS).
 - [x] **Blob Shadows**:
   - A soft dark spot under monsters and items in the lightmap mode (`r_shadows`), which has no shadow maps: the decals' quad on the floor under the model.
 - [x] **Graphics Options in the Menu**:

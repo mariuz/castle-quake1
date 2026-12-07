@@ -82,6 +82,8 @@ var
 begin
   SetLength(Images, Length(Textures));
   SetLength(Parts, Length(Textures));
+  SetLength(FPartWidths, Length(Textures));
+  SetLength(FPartHeights, Length(Textures));
   W := 0;
   H := 1;
   Missing := '';
@@ -111,6 +113,8 @@ begin
     Parts[I].UScale := (Images[I].Width - 1) / W;
     Parts[I].V0 := 0.5 / H;
     Parts[I].VScale := (Images[I].Height - 1) / H;
+    FPartWidths[I] := Images[I].Width;
+    FPartHeights[I] := Images[I].Height;
     Inc(X, Images[I].Width);
     FreeAndNil(Images[I]);
   end;
@@ -122,6 +126,107 @@ begin
   FSkinImageIds.Add(ImgId);
   SetLength(FSkinPixels, 1);
   Palette.CacheImage(ImgId, Atlas);
+end;
+
+procedure TQuakeMdl.AddJoinedSkin(const Textures: array of String; var Missing: String);
+var
+  Atlas, Img: TRGBAlphaImage;
+  I, X: Integer;
+  ImgId: String;
+begin
+  if (Length(Textures) <> Length(FPartWidths)) or (FSkinWidth <= 0) or (FSkinHeight <= 0) then
+    Exit;
+  Atlas := TRGBAlphaImage.Create(FSkinWidth, FSkinHeight);
+  Atlas.Clear(Vector4Byte(0, 0, 0, 255));
+  X := 0;
+  for I := 0 to High(Textures) do
+  begin
+    Img := LoadModelTexture(Textures[I]);
+    if Img = nil then
+    begin
+      if Missing <> '' then
+        Missing := Missing + ', ';
+      Missing := Missing + '"' + Textures[I] + '"';
+      Img := TRGBAlphaImage.Create(8, 8);
+      Img.Clear(Vector4Byte(160, 160, 160, 255));
+    end;
+    { The texture coordinates are those of the first skin's layout }
+    if (Img.Width <> FPartWidths[I]) or (Img.Height <> FPartHeights[I]) then
+      Img.Resize(FPartWidths[I], FPartHeights[I]);
+    Atlas.DrawFrom(Img, X, 0, 0, 0, Img.Width, Img.Height, dmOverwrite);
+    Inc(X, FPartWidths[I]);
+    FreeAndNil(Img);
+  end;
+  ImgId := 'mdl/' + FModelName + '/skin' + IntToStr(FNumSkins);
+  FSkinImageIds.Add(ImgId);
+  Inc(FNumSkins);
+  SetLength(FSkinPixels, FNumSkins);
+  Palette.CacheImage(ImgId, Atlas);
+end;
+
+function TQuakeMdl.SkinFileTextures(const SkinIndex: Integer; const PartNames, Defaults: array of String;
+  out Textures: TStringArray): Boolean;
+var
+  Path, Line, PartName, Tex: String;
+  Stream: TMemoryStream;
+  Lines: TStringList;
+  I, K, Comma: Integer;
+begin
+  Result := False;
+  SetLength(Textures, Length(Defaults));
+  for I := 0 to High(Defaults) do
+    Textures[I] := Defaults[I];
+  if FSourcePath = '' then
+    Exit;
+  Path := FSourcePath + '_' + IntToStr(SkinIndex) + '.skin';
+  if not Pak.FileExists(Path) then
+    Exit;
+  Stream := Pak.GetStream(Path);
+  if Stream = nil then
+    Exit;
+  Lines := TStringList.Create;
+  try
+    Lines.LoadFromStream(Stream);
+    for K := 0 to Lines.Count - 1 do
+    begin
+      Line := Trim(Lines[K]);
+      Comma := Pos(',', Line);
+      if (Comma < 2) or (Copy(Line, 1, 2) = '//') then
+        Continue;
+      PartName := LowerCase(Trim(Copy(Line, 1, Comma - 1)));
+      Tex := Trim(Copy(Line, Comma + 1, MaxInt));
+      { (a tag's line has no texture) }
+      if Tex = '' then
+        Continue;
+      for I := 0 to Min(High(PartNames), High(Textures)) do
+        if LowerCase(PartNames[I]) = PartName then
+          Textures[I] := Tex;
+    end;
+    Result := True;
+  finally
+    Lines.Free;
+    Stream.Free;
+  end;
+end;
+
+procedure TQuakeMdl.JoinSkins(const PartNames, Defaults: array of String; out Parts: TSkinParts; out W, H: Integer;
+  out Missing: String);
+const
+  MaxSkinFiles = 32;
+var
+  Textures: TStringArray;
+  N: Integer;
+begin
+  SkinFileTextures(0, PartNames, Defaults, Textures);
+  JoinSkin(Textures, Parts, W, H, Missing);
+  N := 1;
+  while (N < MaxSkinFiles) and SkinFileTextures(N, PartNames, Defaults, Textures) do
+  begin
+    AddJoinedSkin(Textures, Missing);
+    Inc(N);
+  end;
+  if FNumSkins > 1 then
+    WritelnLog('QuakeMdl', 'Model "%s": %d skins from its .skin files', [FModelName, FNumSkins]);
 end;
 
 function TQuakeMdl.LoadMd3(const Data: TBytes): Boolean;
@@ -171,7 +276,8 @@ const
 type
   TSurface = record
     Ofs, NumVerts, NumTris, OfsTris, OfsSt, OfsXyz: Integer;
-    Texture: String;
+    Texture, Name: String;
+    NumShaders, OfsShaders: Integer;
     FirstVert: Integer;
   end;
 
@@ -179,7 +285,8 @@ var
   NumFrames, NumSurfaces, OfsFrames, OfsSurfaces, S, F, V, T, Ofs, W, H: Integer;
   Surfaces: array of TSurface;
   Frame: TMdlFrame;
-  Names: array of String;
+  Names, PartNames: array of String;
+  MaxShaders: Integer;
   Parts: TSkinParts;
   Missing: String;
 begin
@@ -226,6 +333,9 @@ begin
       Exit;
     end;
     { The first shader of the surface is its texture }
+    Surfaces[S].Name := Str(Ofs + 4, 64);
+    Surfaces[S].NumShaders := EnsureRange(I32(Ofs + 76), 0, 32);
+    Surfaces[S].OfsShaders := Ofs + I32(Ofs + 92);
     if I32(Ofs + 76) > 0 then
       Surfaces[S].Texture := Str(Ofs + I32(Ofs + 92), 64)
     else
@@ -239,9 +349,31 @@ begin
 
   { The textures side by side as the model's one skin }
   SetLength(Names, NumSurfaces);
+  SetLength(PartNames, NumSurfaces);
+  MaxShaders := 1;
   for S := 0 to NumSurfaces - 1 do
+  begin
     Names[S] := Surfaces[S].Texture;
-  JoinSkin(Names, Parts, W, H, Missing);
+    PartNames[S] := Surfaces[S].Name;
+    MaxShaders := Max(MaxShaders, Surfaces[S].NumShaders);
+  end;
+  JoinSkins(PartNames, Names, Parts, W, H, Missing);
+  { Without .skin files: the further shaders of the surfaces are the
+    further skins (as FTE and QuakeSpasm-Spiked read them) }
+  if FNumSkins = 1 then
+  begin
+    for T := 1 to MaxShaders - 1 do
+    begin
+      for S := 0 to NumSurfaces - 1 do
+        if T < Surfaces[S].NumShaders then
+          Names[S] := Str(Surfaces[S].OfsShaders + T * 68, 64)
+        else
+          Names[S] := Surfaces[S].Texture;
+      AddJoinedSkin(Names, Missing);
+    end;
+    if FNumSkins > 1 then
+      WritelnLog('QuakeMdl', 'Model "%s": %d skins from its surfaces'' shaders', [FModelName, FNumSkins]);
+  end;
 
   { One mesh of all surfaces }
   for S := 0 to NumSurfaces - 1 do

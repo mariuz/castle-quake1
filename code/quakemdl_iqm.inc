@@ -171,7 +171,7 @@ var
     NumAnims, OfsAnims, NumFrames, NumChannels, OfsFrames: Integer;
   OfsPos, OfsTex, OfsIdx, OfsWgt: Integer;
   I, J, K, M, F, V, C, Ofs, Parent, Mask, W, H, FrameOfs, First, Count: Integer;
-  Names: array of String;
+  Names, PartNames: array of String;
   Parts: TSkinParts;
   Missing: String;
   VertPart: array of Integer;
@@ -247,6 +247,7 @@ begin
 
   { The meshes: their textures side by side, each vertex in its mesh's part }
   SetLength(Names, NumMeshes);
+  SetLength(PartNames, NumMeshes);
   SetLength(VertPart, NumVerts);
   for V := 0 to NumVerts - 1 do
     VertPart[V] := 0;
@@ -254,13 +255,14 @@ begin
   begin
     Ofs := OfsMeshes + M * 24;
     Names[M] := Text(U32(Ofs + 4));
+    PartNames[M] := Text(U32(Ofs));
     First := U32(Ofs + 8);
     Count := U32(Ofs + 12);
     if (First >= 0) and (Count >= 0) and (Int64(First) + Count <= NumVerts) then
       for V := First to First + Count - 1 do
         VertPart[V] := M;
   end;
-  JoinSkin(Names, Parts, W, H, Missing);
+  JoinSkins(PartNames, Names, Parts, W, H, Missing);
 
   FNumVerts := NumVerts;
   FNumTris := NumTris;

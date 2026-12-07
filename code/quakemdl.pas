@@ -67,6 +67,10 @@ type
     { The image of a skin's fullbright pixels alone ('-': it has none, '':
       not looked at yet), by skin }
     FSkinGlowIds: array of String;
+    { The pixel sizes of the parts of a joined skin (MD3, IQM): the
+      textures of its other skins are drawn at these sizes }
+    FPartWidths, FPartHeights: array of Integer;
+    FSourcePath: String;
     FTriangles: array of TMdlTriangle;
     FTexCoords: array of TMdlTexCoord;
     FFrames: TMdlFrameList;
@@ -84,6 +88,17 @@ type
       applied to the vertices for every frame }
     function LoadIqm(const Data: TBytes): Boolean;
     procedure JoinSkin(const Textures: array of String; out Parts: TSkinParts; out W, H: Integer;
+      out Missing: String);
+    { One more skin of a joined model, in the layout of the first }
+    procedure AddJoinedSkin(const Textures: array of String; var Missing: String);
+    { The textures of skin SkinIndex from "<model path>_<skin>.skin" (lines
+      "surface,texture" as DarkPlaces and FTE read them): Textures holds
+      the Defaults with the listed surfaces' replaced. False without the file. }
+    function SkinFileTextures(const SkinIndex: Integer; const PartNames, Defaults: array of String;
+      out Textures: TStringArray): Boolean;
+    { Skin 0 (the model's own textures, or its _0.skin file's) and the
+      skins of the _1.skin, _2.skin... files after it }
+    procedure JoinSkins(const PartNames, Defaults: array of String; out Parts: TSkinParts; out W, H: Integer;
       out Missing: String);
 
     { Create a new TCastleScene displaying this model; Colors (a client's
@@ -111,6 +126,8 @@ type
     function GetFrameCount: Integer; inline;
 
     property ModelName: String read FModelName;
+    { Where the model's file is in the paks, for its .skin files }
+    property SourcePath: String read FSourcePath write FSourcePath;
     property FrameCount: Integer read GetFrameCount;
     property Frames: TMdlFrameList read FFrames;
     property SkinCount: Integer read FNumSkins;
@@ -914,6 +931,7 @@ begin
 
   try
     Result := TQuakeMdl.Create(Key);
+    Result.SourcePath := NormPath;
     if Result.LoadFromStream(Stream) then
     begin
       FCache.Add(Key, Result);

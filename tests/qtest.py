@@ -232,7 +232,7 @@ def md3_bytes(surfaces, frames=2):
     def name(text, size):
         return text.encode('latin1').ljust(size, b'\0')[:size]
     body = b''
-    for texture, verts, tris in surfaces:
+    for number, (texture, verts, tris) in enumerate(surfaces):
         shaders = name(texture, 64) + struct.pack('<i', 0)
         triangles = b''.join(struct.pack('<3i', *t) for t in tris)
         st = b''.join(struct.pack('<2f', v[3], v[4]) for v in verts)
@@ -243,7 +243,7 @@ def md3_bytes(surfaces, frames=2):
         ofs_st = ofs_shaders + len(shaders)
         ofs_xyz = ofs_st + len(st)
         ofs_end = ofs_xyz + len(xyz)
-        body += (b'IDP3' + name('surface', 64) + struct.pack('<10i', 0, frames, 1, len(verts), len(tris), ofs_tris,
+        body += (b'IDP3' + name('surface%d' % number, 64) + struct.pack('<10i', 0, frames, 1, len(verts), len(tris), ofs_tris,
                                                              ofs_shaders, ofs_st, ofs_xyz, ofs_end) +
                  triangles + shaders + st + xyz)
     frame_data = b''.join(struct.pack('<10f', -16, -16, -24, 16, 16, 32, 0, 0, 0, 40) + name('frame%d' % f, 16)
