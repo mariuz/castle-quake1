@@ -458,6 +458,11 @@ def check_video(logs):
     result.append((len(marks) == 1 and int(marks[0][0]) >= 3 and int(marks[0][1]) >= 10,
                    'on a door too, which takes them along (%s)'
                    % ('%s on the door, %s moves' % marks[0] if marks else 'no line')))
+    m = re.search(r'Lightstyles: (\d+) sends to (\d+) lightmap shaders since the level loaded, '
+                  r'(\d+) waits of brush entities out of view, (\d+) sends of dynamic lights', logs['mldoor'])
+    result.append((m is not None and int(m.group(3)) > int(m.group(1)) and 1 <= int(m.group(4)) < int(m.group(3)),
+                   'the lightmap shaders of brush entities out of view are left alone (%s)'
+                   % ('%s sends, %s shaders, %s waits, %s of dynamic lights' % m.groups() if m else 'no line')))
     for name, what in (('mlight', 'the play view'), ('mlqc', 'QuakeC mode')):
         m = re.search(r'r_shadows 1 \((\d+) shadows under (\d+) models\)', logs[name])
         result.append((m is not None and 5 <= int(m.group(1)) <= int(m.group(2)),

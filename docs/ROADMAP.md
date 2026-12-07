@@ -376,8 +376,10 @@ Proposals from the work on Phase 18: the limits its items were finished with, wh
 **Performance**
 - [x] **Texture Animation of Brush Entities**:
   - The world's animated textures are a scene of their own; those of the brush entities still cost about 8 ms a frame at the start of `ad_tears`. Animate only the ones in view, or give all brush entities one shared set of animated appearances.
+- [x] **Lightmap Shader Values Only for the Brush Entities in View**:
+  - Every brush entity has its own lightmap shader (769 on `ad_tears`), and each got the lightstyle values and the dynamic lights every frame. Send them only to the ones that are drawn, and the dynamic lights only to the ones a light reaches.
 - [ ] **One Lightmap Atlas for the Brush Entities**:
-  - Every brush entity has its own atlas page, textures and lightmap shader (769 on `ad_tears`). Pack them into shared pages with one shader each, as the world's faces are.
+  - Every brush entity has its own atlas page, textures and lightmap shader. Sharing them needs all brush entities in one scene (a node belongs to one scene): transform nodes instead of transforms, their own culling and picking, and animated textures kept out of it. Worth it only if drawing them shows up in a profile on real hardware.
 - [ ] **Fewer Shapes in View on Huge Maps**:
   - 8 500 shapes are drawn at the start of `ad_tears` (2 870 clusters, three shapes each). Merge the batches of small neighbouring clusters, or draw far clusters as one shape per texture.
 - [x] **The Model of an Entity Looked Up Once**:

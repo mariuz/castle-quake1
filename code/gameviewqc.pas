@@ -1119,8 +1119,14 @@ begin
            1000 * FBenchOther[2] / FBenchFrames, 1000 * FBenchOther[3] / FBenchFrames,
            1000 * FBenchOther[4] / FBenchFrames]);
       if FGeometry <> nil then
-        WritelnLog('GameViewQc', 'Lightstyles: %d sends to %d lightmap shaders since the level loaded',
-          [FGeometry.StyleSends, FGeometry.LightmapSetCount]);
+        WritelnLog('GameViewQc', 'Lightstyles: %d sends to %d lightmap shaders since the level loaded, ' +
+          '%d waits of brush entities out of view, %d sends of dynamic lights',
+          [FGeometry.StyleSends, FGeometry.LightmapSetCount, FGeometry.StyleWaits, FGeometry.DLightSends]);
+      if FBenchStarted and (FBenchFrames > 0) and (FGeometry <> nil) then
+        WritelnLog('GameViewQc', 'World animation: %s', [FGeometry.UpdatePartsText(FBenchFrames)])
+      else
+      if FGeometry <> nil then
+        FGeometry.UpdatePartsText(1); { counted from here }
       if FGeometry <> nil then
         WritelnLog('GameViewQc', 'Animated textures: %d changes of a texture node, %d waits out of view since the ' +
           'level loaded', [FGeometry.AnimChanged, FGeometry.AnimWaited]);

@@ -26,6 +26,11 @@ type
     { The lightstyles its faces use: the shader gets new values only when
       one of them changed (a door lit by style 0 alone never does) }
     UsedStyles: TLightStyleSet;
+    { A brush entity's scene (nil: the world's, always sent to). Its
+      shader gets new values only while the scene is drawn: StylesStale
+      marks values it missed, DLit that it holds dynamic lights. }
+    Scene: TCastleScene;
+    StylesStale, DLit: Boolean;
   end;
 
   { A batch of triangles sharing one texture }
@@ -222,7 +227,8 @@ type
     FAnimShapes, FAnimKeepers: Integer;
     FAnimChanged, FAnimWaited: Int64;
     FAnimFirst: Integer;
-    FStyleSends: Int64;
+    FUpdateParts: array[0..3] of Single;
+    FStyleSends, FStyleWaits, FDLightSends: Int64;
     FWorldTransform: TCastleTransform;
     FSubmodels: TQuakeSubmodelList;
     FAnimTextures: TQuakeAnimTexList;
@@ -342,8 +348,15 @@ type
     { Texture nodes given a new frame of their animation since the level
       loaded, and the times one waited because its scene was not in view }
     property AnimChanged: Int64 read FAnimChanged;
+    { The seconds Update spent since the last call of this function: moving
+      brush entities, lightmap shader values, texture animation, sky }
+    function UpdatePartsText(const Frames: Integer): String;
     property AnimWaited: Int64 read FAnimWaited;
     property StyleSends: Int64 read FStyleSends;
+    { The times a brush entity out of view was left with its old lightstyle
+      values, and the sends of dynamic lights to a lightmap shader }
+    property StyleWaits: Int64 read FStyleWaits;
+    property DLightSends: Int64 read FDLightSends;
     { r_wateralpha: opacity of water, slime and lava surfaces, both from
       above and from inside (the surfaces are two sided), default 0.65 }
     property LiquidAlpha: Single read FLiquidAlpha write SetLiquidAlpha;
@@ -371,6 +384,10 @@ var
   { Animated textures change only on the scenes drawn in the last frame
     (False: on all of them, as before 0.3.98; for the tests) }
   AnimOnlyInView: Boolean = True;
+  { The lightmap shader of a brush entity gets new lightstyle values and
+    dynamic lights only while the entity is drawn (False: every frame, as
+    before 0.3.99; for the tests) }
+  LightmapsOnlyInView: Boolean = True;
 
 const
   { Texture nodes given a new animation frame in one frame of the game }
@@ -839,6 +856,18 @@ type
     procedure Handle(Node: TX3DNode);
   end;
 
+function TQuakeGeometry.UpdatePartsText(const Frames: Integer): String;
+var
+  I: Integer;
+begin
+  if Frames <= 0 then
+    Exit('');
+  Result := Format('brush entities %.2f, lightmap shaders %.2f, texture animation %.2f ms a frame',
+    [1000 * FUpdateParts[0] / Frames, 1000 * FUpdateParts[1] / Frames, 1000 * FUpdateParts[2] / Frames]);
+  for I := 0 to High(FUpdateParts) do
+    FUpdateParts[I] := 0;
+end;
+
 procedure TQuakeGeometry.Update(const SecondsPassed: Single; const EyePos: TVector3);
 var
   Sub: TQuakeSubmodel;
@@ -849,9 +878,17 @@ var
   DL: array[0..3] of TVector4;
   DLColors: array[0..3] of TVector3;
   Changed: TLightStyleSet;
+  T0, T1: TTimerResult;
+  InView, Lit: Boolean;
+  Box: TBox3D;
+  NoLights: array[0..3] of TVector4;
 begin
+  T0 := Timer;
   for Sub in FSubmodels do
     Sub.Update(SecondsPassed);
+  T1 := Timer;
+  FUpdateParts[0] := FUpdateParts[0] + TimerSeconds(T1, T0);
+  T0 := T1;
 
   { Lightstyle values and dynamic lights for the lightmap shaders }
   if Length(FLightmapSets) > 0 then
@@ -876,29 +913,64 @@ begin
       if DL[I].W > 0 then
         DLightsOn := True;
     end;
+    for I := 0 to 3 do
+      NoLights[I] := TVector4.Zero;
     for K := 0 to High(FLightmapSets) do
     begin
+      { A brush entity that is not drawn (out of the view, hidden) keeps
+        its old values until it is: a map can have hundreds of them }
+      InView := (FLightmapSets[K].Scene = nil) or (not LightmapsOnlyInView) or FLightmapSets[K].Scene.WasVisible;
       { (a set gets the values of every style, so one that was skipped
         while only other styles changed is still right for its own) }
       if StylesChanged and (Changed * FLightmapSets[K].UsedStyles <> []) then
+        FLightmapSets[K].StylesStale := True;
+      if FLightmapSets[K].StylesStale then
       begin
-        FLightmapSets[K].StylesField.Send(FLastStyles);
-        Inc(FStyleSends);
+        if InView then
+        begin
+          FLightmapSets[K].StylesField.Send(FLastStyles);
+          FLightmapSets[K].StylesStale := False;
+          Inc(FStyleSends);
+        end else
+          Inc(FStyleWaits);
       end;
-      if DLightsOn or FDLightsOn then
+      if not InView then
+        Continue;
+      { The dynamic lights: to the world, and to the brush entities one
+        of them reaches }
+      Lit := DLightsOn;
+      if Lit and (FLightmapSets[K].Scene <> nil) and LightmapsOnlyInView then
+      begin
+        Box := FLightmapSets[K].Scene.WorldBoundingBox;
+        Lit := False;
+        for I := 0 to 3 do
+          if (DL[I].W > 0) and (Box.PointDistance(DL[I].XYZ) < DL[I].W) then
+            Lit := True;
+      end;
+      if Lit then
       begin
         FLightmapSets[K].DLightsField.Send(DL);
         FLightmapSets[K].DLightColorsField.Send(DLColors);
-      end;
+        Inc(FDLightSends);
+      end else
+      if FLightmapSets[K].DLit then
+        FLightmapSets[K].DLightsField.Send(NoLights);
+      FLightmapSets[K].DLit := Lit;
     end;
     FDLightsOn := DLightsOn;
   end;
+  T1 := Timer;
+  FUpdateParts[1] := FUpdateParts[1] + TimerSeconds(T1, T0);
+  T0 := T1;
 
   { (the textures take turns to be the first: the budget reaches all) }
   Budget := AnimChangesAFrame;
   Inc(FAnimFirst);
   for I := 0 to FAnimTextures.Count - 1 do
     FAnimTextures[(FAnimFirst + I) mod FAnimTextures.Count].Update(SecondsPassed, Budget, FAnimChanged, FAnimWaited);
+  T1 := Timer;
+  FUpdateParts[2] := FUpdateParts[2] + TimerSeconds(T1, T0);
+  T0 := T1;
 
   FSkyTime := FloatModulo(FSkyTime + SecondsPassed, SkyTimePeriod);
   for I := 0 to FSkyTimeFields.Count - 1 do

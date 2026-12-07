@@ -380,7 +380,7 @@ SCENARIOS = [
                                  'W:1,CMD:r_modellight,P:-35,X,W:0.5,CMD:r_decals,S,Y,' + LIT_SPOT + 'Q'], 0),
                        # a door shot in QuakeC mode, in a run of its own:
                        # no soldier woken by an earlier shot opens the door
-                       ('mldoor', ['--autotest', 'qc:e1m1', '{out}/mldoor', '--demo', 'W:1,' + DOOR_SHOT + 'Q'], 0),
+                       ('mldoor', ['--autotest', 'qc:e1m1', '{out}/mldoor', '--demo', 'W:1,' + DOOR_SHOT + 'Z,Q'], 0),
                        ('mldemo', ['--autotest', 'demo1.dem', '{out}/mldemo', '--demo',
                                    'W:3,CMD:r_modellight,S,Q'], 0),
                        ('wqc', ['--autotest', 'qc:e1m1', '{out}/wqc', '--demo',
