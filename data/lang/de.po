@@ -1282,3 +1282,6 @@ msgstr "  r_shadows <0|1> - Ein weicher Schatten unter Monstern und Gegenstände
 
 msgid "  attach <class> <class> [tag] - Put an entity on a tag of another one's model (QuakeC mode)"
 msgstr "  attach <class> <class> [tag] - Ein Objekt an einen Tag des Modells eines anderen hängen (QuakeC-Modus)"
+
+msgid "  r_clusterfaces <0|n> - Faces of a part of the level drawn as one (0: by its size; next level)"
+msgstr "  r_clusterfaces <0|n> - Flächen eines Levelteils, der als eins gezeichnet wird (0: nach Größe; nächstes Level)"

@@ -11,7 +11,7 @@ uses
   SysUtils, Classes, Math, Generics.Collections,
   CastleVectors, CastleQuaternions, CastleUriUtils, CastleLog, CastleDownload, CastleFilesUtils,
   CastleKeysMouse, CastleConfig, CastleTransform, CastleGameControllers,
-  QuakePak, QuakePalette, QuakeMdl, QuakeRecords, QuakeSprite, CastleScene, X3DNodes, QuakeBsp, QuakePhysics, QuakeProgs, QuakeSaveGame, QuakeDemo, GameInput, GameVideo, GameScreen, QuakeWebSocketRelay, CastleInternalSoundFile,
+  QuakePak, QuakePalette, QuakeMdl, QuakeGeometry, QuakeRecords, QuakeSprite, CastleScene, X3DNodes, QuakeBsp, QuakePhysics, QuakeProgs, QuakeSaveGame, QuakeDemo, GameInput, GameVideo, GameScreen, QuakeWebSocketRelay, CastleInternalSoundFile,
   QuakeRandomMap, QuakeCaptions, QuakeMapBrowser, GameTranslate, QuakeNet, Sockets, GameFontUi,
   CastleUnicode, ZStream, StrUtils, QuakeEffectInfo, QuakeEffectParticles, QuakeQcGame, GameConsole, GameLogWatch, GameOptions, QuakeModelLight, QuakeLight, QuakeDecals, QuakeBlobShadows, QuakeComplete, CastleImages;
 
@@ -833,6 +833,23 @@ begin
     Mdl.Free;
     Stream.Free;
   end;
+end;
+
+procedure TestClusterSize;
+begin
+  { The most faces of a PVS cluster by the size of the map }
+  StartTest('Cluster size');
+  ClusterFacesWanted := 0;
+  CheckEquals(256, ClusterFacesFor(8000), 'a map of the game keeps clusters of 256 faces');
+  CheckEquals(256, ClusterFacesFor(32768), 'up to 32 768 faces');
+  CheckEquals(512, ClusterFacesFor(65536), 'twice as many on a map twice that size');
+  CheckEquals(1024, ClusterFacesFor(171508), 'and 1024 on a huge one (ad_tears)');
+  CheckEquals(1024, ClusterFacesFor(2000000), 'never more');
+  ClusterFacesWanted := 400;
+  CheckEquals(400, ClusterFacesFor(8000), 'r_clusterfaces sets it for every map');
+  ClusterFacesWanted := 2;
+  CheckEquals(16, ClusterFacesFor(8000), 'at least 16');
+  ClusterFacesWanted := 0;
 end;
 
 procedure TestMd3;
@@ -3135,6 +3152,7 @@ begin
   TestDecals;
   TestModelGlow;
   TestMd3;
+  TestClusterSize;
   TestIqm;
   TestProgsStateRoundTrip;
   TestSaveData;

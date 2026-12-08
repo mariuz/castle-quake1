@@ -444,6 +444,19 @@ def check_video(logs):
                    'the console sets the texture filter and the anisotropy'))
     result += common_checks(logs, 'wplay') + common_checks(logs, 'wqc')
     result += common_checks(logs, 'mlight') + common_checks(logs, 'mlqc') + common_checks(logs, 'mldemo') + common_checks(logs, 'mldoor')
+    # the world's clusters: the faces of a big BSP node join the cluster
+    # below it (146 clusters on E1M1 with a cluster for each such node)
+    split = re.search(r'World split into (\d+) PVS clusters, (\d+) shapes', logs['mlight'])
+    faces = re.search(r'World faces: (\d+) in clusters of at most (\d+)', logs['mlight'])
+    result.append((split is not None and faces is not None and 30 <= int(split.group(1)) <= 90
+                   and faces.group(2) == '256' and 'r_clusterfaces 0 (by the size of the map)' in logs['mlight'],
+                   'E1M1 is split into fewer clusters, of at most 256 faces (%s clusters, %s faces)'
+                   % (split.group(1) if split else '?', faces.group(1) if faces else '?')))
+    drawn = re.search(r'culling on, .* faces (\d+)/(\d+)', logs['mlight'])
+    result.append((drawn is not None and 0 < int(drawn.group(1)) < int(drawn.group(2))
+                   and faces is not None and drawn.group(2) == faces.group(1),
+                   'the culling counts name the faces of the clusters drawn (%s)'
+                   % ('%s of %s' % drawn.groups() if drawn else 'no line')))
     lit_re = r'r_modellight (\d) \((\d+) models lit, (\d+) by dynamic lights, mean ([\d.]+)\)'
     lit = re.findall(lit_re, logs['mlight'])
     result.append((len(lit) == 6 and int(lit[0][1]) >= 1 and 0.2 < float(lit[0][3]) < 0.95,

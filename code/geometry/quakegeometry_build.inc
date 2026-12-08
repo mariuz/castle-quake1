@@ -354,22 +354,79 @@ var
     Result := FClusters.Count - 1;
   end;
 
-  { Subtrees with few faces become one cluster; a bigger node keeps its
-    own faces in a cluster and splits further }
+  { Subtrees with few faces become one cluster; a bigger node splits
+    further. Its own faces (the few on its plane) are left for JoinNodeFaces:
+    a cluster of their own for each such node made half of a huge map's
+    clusters, of a few faces each (2 870 clusters in view at the start of
+    ad_tears). }
   procedure Split(const Node: Integer);
   begin
     if (Node < 0) or (Node >= Length(FBsp.Nodes)) then
       Exit;
-    if SubtreeFaces[Node] <= ClusterMaxFaces then
+    if SubtreeFaces[Node] <= FClusterMaxFaces then
     begin
       if SubtreeFaces[Node] > 0 then
         Collect(Node, NewCluster);
       Exit;
     end;
-    if FBsp.Nodes[Node].NumFaces > 0 then
+    if (FBsp.Nodes[Node].NumFaces > 0) and not ClusterNodesJoin then
       AssignNodeFaces(Node, NewCluster);
     Split(FBsp.Nodes[Node].Children[0]);
     Split(FBsp.Nodes[Node].Children[1]);
+  end;
+
+  { A face without a cluster joins the cluster of the other faces of a
+    leaf that lists it: it is seen from there anyway, so the cluster is
+    drawn from hardly more leaves than before. Leaves that list only such
+    faces wait for a neighbour (a few rounds), then get a cluster each. }
+  procedure JoinNodeFaces;
+  var
+    Round, L, K, Face, Home: Integer;
+    Changed, Last: Boolean;
+  begin
+    Round := 0;
+    Last := False;
+    repeat
+      Inc(Round);
+      Changed := False;
+      for L := 1 to FBsp.VisLeafCount do
+      begin
+        Home := -1;
+        for K := FBsp.Leaves[L].FirstMarkSurface to
+          FBsp.Leaves[L].FirstMarkSurface + FBsp.Leaves[L].NumMarkSurfaces - 1 do
+        begin
+          if (K < 0) or (K >= Length(FBsp.MarkSurfaces)) then
+            Break;
+          Face := FBsp.MarkSurfaces[K];
+          if (Face >= 0) and (Face < Length(FaceCluster)) and (FaceCluster[Face] >= 0) then
+          begin
+            Home := FaceCluster[Face];
+            Break;
+          end;
+        end;
+        if (Home < 0) and not Last then
+          Continue;
+        for K := FBsp.Leaves[L].FirstMarkSurface to
+          FBsp.Leaves[L].FirstMarkSurface + FBsp.Leaves[L].NumMarkSurfaces - 1 do
+        begin
+          if (K < 0) or (K >= Length(FBsp.MarkSurfaces)) then
+            Break;
+          Face := FBsp.MarkSurfaces[K];
+          if (Face >= Mdl.FirstFace) and (Face < Mdl.FirstFace + Mdl.NumFaces) and
+             (Face < Length(FaceCluster)) and (FaceCluster[Face] < 0) then
+          begin
+            if Home < 0 then
+              Home := NewCluster;
+            FaceCluster[Face] := Home;
+            Changed := True;
+          end;
+        end;
+      end;
+      { No leaf had a neighbour to join any more: the rest get their own }
+      if Last then
+        Break;
+      Last := (not Changed) or (Round >= 4);
+    until False;
   end;
 
   { The leaf behind a liquid face, seen from FromLeaf; -1 when solid }
@@ -418,9 +475,12 @@ begin
   if (Mdl.HeadNodes[0] < 0) or (Mdl.HeadNodes[0] >= Length(FBsp.Nodes)) then
     Exit;
 
+  FClusterMaxFaces := ClusterFacesFor(Mdl.NumFaces);
   SetLength(SubtreeFaces, Length(FBsp.Nodes));
   CountFaces(Mdl.HeadNodes[0]);
   Split(Mdl.HeadNodes[0]);
+  if ClusterNodesJoin then
+    JoinNodeFaces;
 
   { Faces outside the tree (none in well formed maps) stay always visible }
   C := -1;
@@ -435,6 +495,14 @@ begin
   { A cluster is seen from the leaves listing its faces. The two sides of
     a liquid surface are separate faces, each listed by the leaf it faces:
     those two leaves see each other's PVS through it. }
+  FFaceCount := 0;
+  for F := 0 to High(FaceCluster) do
+    if FaceCluster[F] >= 0 then
+    begin
+      Inc(FClusters[FaceCluster[F]].Faces);
+      Inc(FFaceCount);
+    end;
+  FVisibleFaces := FFaceCount;
   SetLength(LeafLists, FClusters.Count);
   for C := 0 to High(LeafLists) do
     LeafLists[C] := TIntegerList.Create;
@@ -573,6 +641,7 @@ begin
       FVisibleClusters := FClusters.Count;
       FVisibleShapes := TotalShapes;
       FShapeCount := TotalShapes;
+      WritelnLog('QuakeGeometry', 'World faces: %d in clusters of at most %d', [FFaceCount, FClusterMaxFaces]);
       WritelnLog('QuakeGeometry', 'World split into %d PVS clusters, %d shapes, %d leaves',
         [FClusters.Count, TotalShapes, FBsp.VisLeafCount]);
       WritelnLog('QuakeGeometry', 'Appearances: %d of the %d world shapes share the appearance of another',

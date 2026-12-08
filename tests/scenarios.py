@@ -375,7 +375,7 @@ SCENARIOS = [
                        ('mlight', ['--autotest', 'e1m1', '{out}/mlight', '--demo',
                                    'W:1,CMD:r_modellight,X,W:0.4,CMD:r_modellight,CMD:r_modellight 0,W:0.5,'
                                    'CMD:r_modellight,P:-35,X,W:0.5,CMD:r_decals,S,CMD:r_decals 0,X,W:0.5,'
-                                   'CMD:r_decals,CMD:r_modellight 1,Y,' + 'CMD:r_decals 1,' + DOOR_SHOT + LIT_SPOT + 'Q'], 0),
+                                   'CMD:r_decals,CMD:r_modellight 1,Y,' + 'CMD:r_decals 1,' + DOOR_SHOT + LIT_SPOT + 'CMD:r_clusterfaces,Q'], 0),
                        ('mlqc', ['--autotest', 'qc:e1m1', '{out}/mlqc', '--demo',
                                  'W:1,CMD:r_modellight,P:-35,X,W:0.5,CMD:r_decals,S,Y,' + LIT_SPOT + 'Q'], 0),
                        # a door shot in QuakeC mode, in a run of its own:

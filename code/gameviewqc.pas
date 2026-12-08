@@ -1148,11 +1148,12 @@ begin
         format, with the edicts of the progs), then start counting again }
       if FBenchStarted and (FBenchFrames > 0) and (FGeometry <> nil) then
         WritelnLog('GameViewQc', 'Frames: %d in %.2f s, %.2f ms average, %.2f ms longest, culling %s, leaf %d, ' +
-          'clusters %d/%d, shapes %d/%d, entities %d/%d, edicts %d',
+          'clusters %d/%d, shapes %d/%d, entities %d/%d, edicts %d, faces %d/%d',
           [FBenchFrames, FBenchStart.ElapsedTime, 1000 * FBenchStart.ElapsedTime / FBenchFrames,
            1000 * FBenchLongest, BoolToStr(WorldPvsCulling, 'on', 'off'), FGeometry.CameraLeaf,
            FGeometry.VisibleClusters, FGeometry.ClusterCount, FGeometry.VisibleShapes, FGeometry.ShapeCount,
-           FGeometry.VisibleEntities, FGeometry.EntityCount, FGame.Progs.NumEdicts]);
+           FGeometry.VisibleEntities, FGeometry.EntityCount, FGame.Progs.NumEdicts,
+           FGeometry.VisibleFaces, FGeometry.FaceCount]);
       if FBenchStarted and (FBenchFrames > 0) then
         WritelnLog('GameViewQc', 'Frame parts: update %.1f ms a frame (progs %.1f, entities %.1f, world %.1f: ' +
           'animation %.1f, visibility %.1f, culling %.1f), the rest is drawing',

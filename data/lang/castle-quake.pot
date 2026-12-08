@@ -121,6 +121,10 @@ msgstr ""
 msgid "  r_shadows <0|1> - A soft shadow under monsters and items (lightmap lighting)"
 msgstr ""
 
+#: code/gameconsole.pas
+msgid "  r_clusterfaces <0|n> - Faces of a part of the level drawn as one (0: by its size; next level)"
+msgstr ""
+
 #: code/gameinput.pas
 msgid "Move forward"
 msgstr ""

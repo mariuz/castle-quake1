@@ -1282,3 +1282,6 @@ msgstr "  r_shadows <0|1> - O umbră moale sub monștri și obiecte (iluminare c
 
 msgid "  attach <class> <class> [tag] - Put an entity on a tag of another one's model (QuakeC mode)"
 msgstr "  attach <class> <class> [tag] - Prinde o entitate de un tag al modelului alteia (modul QuakeC)"
+
+msgid "  r_clusterfaces <0|n> - Faces of a part of the level drawn as one (0: by its size; next level)"
+msgstr "  r_clusterfaces <0|n> - Fețele unei părți a nivelului desenate împreună (0: după mărime; nivelul următor)"
