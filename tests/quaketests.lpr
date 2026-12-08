@@ -13,7 +13,7 @@ uses
   CastleKeysMouse, CastleConfig, CastleTransform, CastleGameControllers,
   QuakePak, QuakePalette, QuakeMdl, QuakeRecords, QuakeSprite, CastleScene, X3DNodes, QuakeBsp, QuakePhysics, QuakeProgs, QuakeSaveGame, QuakeDemo, GameInput, GameVideo, GameScreen, QuakeWebSocketRelay, CastleInternalSoundFile,
   QuakeRandomMap, QuakeCaptions, QuakeMapBrowser, GameTranslate, QuakeNet, Sockets, GameFontUi,
-  CastleUnicode, ZStream, StrUtils, QuakeEffectInfo, QuakeEffectParticles, QuakeQcGame, GameConsole, GameLogWatch, GameOptions, QuakeModelLight, QuakeLight, QuakeDecals, QuakeComplete;
+  CastleUnicode, ZStream, StrUtils, QuakeEffectInfo, QuakeEffectParticles, QuakeQcGame, GameConsole, GameLogWatch, GameOptions, QuakeModelLight, QuakeLight, QuakeDecals, QuakeBlobShadows, QuakeComplete, CastleImages;
 
 var
   Checks, Failures: Integer;
@@ -490,6 +490,25 @@ begin
         Light := Lighting.DLightUniform(I);
     Check((Light.W = 200) and (Abs(Light.Y - 60) < 0.01), Format('a dynamic light of radius 200 at the effect (%.0f)',
       [Light.W]));
+    { lightcolor 1 0.5 0.25: the light's color, white with the switch off }
+    for I := 0 to MaxDLights - 1 do
+      if Lighting.DLightUniform(I).W = 200 then
+      begin
+        Check(TVector3.Equals(Lighting.DLightColor(I), Vector3(1, 0.5, 0.25)), 'the light has the effect''s color');
+        DLightColors := False;
+        Check(TVector3.Equals(Lighting.DLightColor(I), Vector3(1, 1, 1)), 'white with r_coloreddlights 0');
+        DLightColors := True;
+      end;
+    CheckEquals(1, Lighting.DLightsColored, 'one colored light counted');
+    { An explosion is orange, lightning blue, a shot white }
+    Lighting.Clear;
+    Lighting.TriggerMuzzleFlash(Vector3(0, 0, 0), 6.0);
+    Check(TVector3.Equals(Lighting.DLightColor(0), DLightExplosion), 'an explosion''s light is orange');
+    Lighting.TriggerMuzzleFlash(Vector3(0, 0, 0), 3.0, DLightLightning);
+    Check(Lighting.DLightColor(1).Z > Lighting.DLightColor(1).X, 'lightning''s is blue');
+    Lighting.TriggerMuzzleFlash(Vector3(0, 0, 0), 2.0);
+    Check(TVector3.Equals(Lighting.DLightColor(2), DLightWhite), 'a shot''s is white');
+    Lighting.Clear;
     for I := 1 to 150 do
       Fx.Update(0.02, Vector3(1, 0, 0), Vector3(0, 1, 0));
     Check((Fx.Count = 8) and (Fx.Bounces >= 8), Format('they hit the floor (%d hits) and are still there', [Fx.Bounces]));
@@ -598,6 +617,36 @@ begin
   end;
 end;
 
+procedure TestLightStyleLerp;
+var
+  L: TQuakeLighting;
+  Was: Boolean;
+begin
+  Was := LightStyleLerp;
+  L := TQuakeLighting.Create;
+  try
+    { 'a' is 0, 'e' a third of normal light: a step small enough to blend }
+    L.SetStyle(40, 'ae');
+    { 'a' to 'z': a strobe, which stays abrupt }
+    L.SetStyle(41, 'az');
+    LightStyleLerp := True;
+    CheckNear(0, L.GetStyleMultiplier(40), 1e-4, 'the first step at its start');
+    L.Update(0.055, TVector3.Zero);
+    CheckNear(1 / 6, L.GetStyleMultiplier(40), 1e-4, 'half way to the next step (in quarters)');
+    CheckNear(0, L.GetStyleMultiplier(41), 1e-4, 'a strobe is not blended');
+    LightStyleLerp := False;
+    CheckNear(0, L.GetStyleMultiplier(40), 1e-4, 'r_lerplightstyles 0: the step as it is');
+    LightStyleLerp := True;
+    L.Update(0.05, TVector3.Zero);
+    CheckNear(1 / 3, L.GetStyleMultiplier(40), 1e-4, 'the next step after a tenth of a second');
+    CheckNear(2 + 1 / 12, L.GetStyleMultiplier(41), 1e-4, 'the strobe on');
+    Check(L.BlendedStyles >= 2, Format('the standard patterns have steps to blend (%d styles)', [L.BlendedStyles]));
+  finally
+    L.Free;
+    LightStyleLerp := Was;
+  end;
+end;
+
 procedure TestModelLight;
 var
   Bsp: TQuakeBsp;
@@ -653,7 +702,7 @@ var
   Bsp: TQuakeBsp;
   D: TQuakeDecals;
   I: Integer;
-  Floor: TVector3;
+  Floor, Door: TVector3;
 begin
   { Marks of shots, explosions and blood on the level }
   StartTest('Decals on the level');
@@ -680,12 +729,81 @@ begin
     Check(D.Count = MaxDecals, 'they stay for a while');
     D.Update(1.5);
     Check(D.Count = 0, 'and are gone after it');
+    { A leaf of E1M1's first door (model 2): its east face is at x 255 }
+    Door := Bsp.TraceHull(0, 2, TVector3.Zero, Vector3(340, 576, 40), Vector3(100, 576, 40)).EndPos;
+    Check(Abs(Door.X - 255) < 8, Format('the door''s face is found (x %.0f)', [Door.X]));
+    Door := Vector3(Door.X + 2, Door.Z, -Door.Y);
+    Check(not D.Add(dkBullet, Door), 'a door the view did not list takes no mark');
+    D.BeginMovers;
+    D.AddMover(2, TVector3.Zero);
+    Check(D.Add(dkBullet, Door) and (D.Count = 1) and (D.MadeOnMovers = 1), 'a shot leaves a mark on a door');
+    D.Update(0.1);
+    Check((D.Count = 1) and (D.Moved = 0), 'which stays while the door does');
+    D.BeginMovers;
+    D.AddMover(2, Vector3(0, 0, -50));
+    D.Update(0.1);
+    Check((D.Count = 1) and (D.Moved = 1), 'and goes along when the door opens');
+    D.Update(0.1);
+    Check(D.Count = 1, 'a frame without a list (a pause) keeps it');
+    D.BeginMovers;
+    D.Update(0.1);
+    Check(D.Count = 0, 'it goes with a door that is not there any more');
+    { Blob shadows ask the decals for the floor under a model }
+    Decals.WorldBsp := Bsp;
+    BlobShadows.BeginFrame;
+    Check(BlobShadows.Add(Vector3(480, -352, 88), 16), 'a shadow under a model standing at E1M1''s start');
+    Check(not BlobShadows.Add(Vector3(480, -352, 88 + 300), 16), 'none under one high in the air');
+    BlobShadowsEnabled := False;
+    Check(not BlobShadows.Add(Vector3(480, -352, 88), 16), 'none with r_shadows 0');
+    BlobShadowsEnabled := True;
+    BlobShadows.EndFrame;
+    Check((BlobShadows.Count = 1) and (BlobShadows.Models = 3), 'one shadow of three models counted');
+    Decals.WorldBsp := nil;
     D.Add(dkBullet, Floor);
     D.Clear;
     Check((D.Count = 0) and (D.WorldBsp = nil), 'a level change clears them');
   finally
     D.Free;
     Bsp.Free;
+  end;
+end;
+
+procedure TestModelGlow;
+var
+  Mdl: TQuakeMdl;
+  Stream: TMemoryStream;
+  Glow: TCastleImage;
+  Scene: TCastleScene;
+  X, Y, Opaque: Integer;
+begin
+  { The soldier's skin has pixels of the palette's fullbright range: they
+    become an image of their own, and a second shape of the scene }
+  Stream := Pak.GetStream('progs/soldier.mdl');
+  Mdl := TQuakeMdl.Create('glowtest');
+  try
+    Check((Stream <> nil) and Mdl.LoadFromStream(Stream), 'soldier.mdl loads');
+    Check(Mdl.GlowSkinId(0) <> '', 'its skin has fullbright pixels');
+    CheckEqualsStr(Mdl.GlowSkinId(0), Mdl.GlowSkinId(0), 'the image is made once');
+    Glow := Palette.GetCachedImage(Mdl.GlowSkinId(0));
+    Check(Glow is TRGBAlphaImage, 'an image with alpha');
+    Opaque := 0;
+    if Glow is TRGBAlphaImage then
+      for Y := 0 to Glow.Height - 1 do
+        for X := 0 to Glow.Width - 1 do
+          if TRGBAlphaImage(Glow).PixelPtr(X, Y)^.W > 0 then
+            Inc(Opaque);
+    Check((Opaque > 100) and (Opaque < Glow.Width * Glow.Height div 2),
+      Format('only the fullbright pixels are in it (%d of %d)', [Opaque, Glow.Width * Glow.Height]));
+    CheckEqualsStr('', Mdl.GlowSkinId(7), 'no image for a skin the model does not have');
+    Scene := Mdl.CreateScene(0);
+    try
+      CheckEquals(2, Scene.Shapes.ShapesCount(False), 'the scene draws the model and its fullbright pixels');
+    finally
+      Scene.Free;
+    end;
+  finally
+    Mdl.Free;
+    Stream.Free;
   end;
 end;
 
@@ -2946,7 +3064,9 @@ begin
   TestConsoleCompletion;
   TestOptions;
   TestModelLight;
+  TestLightStyleLerp;
   TestDecals;
+  TestModelGlow;
   TestMd3;
   TestIqm;
   TestProgsStateRoundTrip;

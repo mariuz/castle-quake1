@@ -362,11 +362,11 @@ Proposals from a pass over the code after Phase 17: what costs frame time on the
 Proposals from the work on Phase 18: the limits its items were finished with, what the measurements on the largest maps still show, and what slowed the releases down.
 
 **Fixes**
-- [ ] **Fullbright Pixels on Lit Models**:
+- [x] **Fullbright Pixels on Lit Models**:
   - Models take the level's light since 0.3.77, including the skin pixels of the palette's fullbright range (224..255: eyes, flames on torches held by monsters, the lights of the enforcer). Keep those at full brightness with a mask in the skin's alpha channel, the way the world's textures do.
-- [ ] **Colored Dynamic Lights**:
+- [x] **Colored Dynamic Lights**:
   - The dynamic lights are white, so an effect's `lightcolor` only scales its radius. Give a light its color in the lightmap shader and on the models (a blue lightning flash, an orange explosion).
-- [ ] **Marks on Doors and Lifts**:
+- [x] **Marks on Doors and Lifts**:
   - Decals lie on the world only: a shot at a door leaves nothing. Trace against the brush entities too and move a mark with the one it is on.
 - [x] **Effect Particles That Start in a Wall**:
   - A particle made at an impact point can begin inside the surface and fly through it. Start it a little off the surface along the impact's normal.
@@ -374,25 +374,29 @@ Proposals from the work on Phase 18: the limits its items were finished with, wh
   - The `video` scenario's count of lit models became "at least one" when culled models stopped being lit. Stand in view of an item and a monster so the check sees models other than the weapon take the light.
 
 **Performance**
-- [ ] **Texture Animation of Brush Entities**:
+- [x] **Texture Animation of Brush Entities**:
   - The world's animated textures are a scene of their own; those of the brush entities still cost about 8 ms a frame at the start of `ad_tears`. Animate only the ones in view, or give all brush entities one shared set of animated appearances.
+- [x] **Lightmap Shader Values Only for the Brush Entities in View**:
+  - Every brush entity has its own lightmap shader (769 on `ad_tears`), and each got the lightstyle values and the dynamic lights every frame. Send them only to the ones that are drawn, and the dynamic lights only to the ones a light reaches.
 - [ ] **One Lightmap Atlas for the Brush Entities**:
-  - Every brush entity has its own atlas page, textures and lightmap shader (769 on `ad_tears`). Pack them into shared pages with one shader each, as the world's faces are.
+  - Every brush entity has its own atlas page, textures and lightmap shader. Sharing them needs all brush entities in one scene (a node belongs to one scene): transform nodes instead of transforms, their own culling and picking, and animated textures kept out of it. Worth it only if drawing them shows up in a profile on real hardware.
 - [ ] **Fewer Shapes in View on Huge Maps**:
   - 8 500 shapes are drawn at the start of `ad_tears` (2 870 clusters, three shapes each). Merge the batches of small neighbouring clusters, or draw far clusters as one shape per texture.
 - [x] **The Model of an Entity Looked Up Once**:
   - The entity renderer asks the model manager for each entity's model by name every frame (a lower-cased path, the pak's variant). Keep the model with the visual and ask again only when the name changes.
 
 **Features**
-- [ ] **Model Tags and Skins**:
-  - MD3 tags (a weapon in a hand, a head on a body) and the several skins of MD3 and IQM models, chosen by the entity's `skin`.
-- [ ] **Blob Shadows**:
+- [x] **Skins of MD3 and IQM Models**:
+  - The several skins of MD3 and IQM models, chosen by the entity's `skin`: `<model>_<n>.skin` files, or the further shaders of an MD3's surfaces.
+- [ ] **Model Tags**:
+  - MD3 tags (a weapon in a hand, a head on a body): read them per frame and attach an entity to another one's tag (`setattachment`, DP_GFX_QUAKE3MODELTAGS).
+- [x] **Blob Shadows**:
   - A soft dark spot under monsters and items in the lightmap mode (`r_shadows`), which has no shadow maps: the decals' quad on the floor under the model.
 - [x] **Graphics Options in the Menu**:
   - `r_modellight`, `r_decals`, `r_waterwarp` and `r_effectinfo` are console commands only. Add them to the Options menu and save them like the other video options.
 - [x] **Console Completion**:
   - Tab completes a command from the settings table and the view's own table (the tables have every name), and shows the matches when there are several.
-- [ ] **Smooth Lightstyles**:
+- [x] **Smooth Lightstyles**:
   - Flickering and pulsing lights step ten times a second. Blend between two steps (`r_lerplightstyles`), as later engines do.
 
 **Tests and releases**

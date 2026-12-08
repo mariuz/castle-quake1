@@ -1270,3 +1270,12 @@ msgstr "Efectele modurilor"
 
 msgid "Back to Options"
 msgstr "Înapoi la opțiuni"
+
+msgid "  r_lerplightstyles <0|1> - Flickering and pulsing lights change smoothly"
+msgstr "  r_lerplightstyles <0|1> - Luminile care pâlpâie sau pulsează se schimbă lin"
+
+msgid "  r_coloreddlights <0|1> - Explosions, lightning and effects light the level in their color"
+msgstr "  r_coloreddlights <0|1> - Exploziile, fulgerele și efectele luminează nivelul în culoarea lor"
+
+msgid "  r_shadows <0|1> - A soft shadow under monsters and items (lightmap lighting)"
+msgstr "  r_shadows <0|1> - O umbră moale sub monștri și obiecte (iluminare cu lightmap-uri)"

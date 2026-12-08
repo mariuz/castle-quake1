@@ -95,9 +95,13 @@ def run_scenario(exe, out_dir, scenario):
 JOINED = 'WL: connected from ,WL: connected from ,'
 LEFT = 'WL:) left,'
 
-# E1M1, looking at the room behind the first door: its items and monsters
-# take the level's light (the last r_modellight line of the log)
-LIT_SPOT = 'G:-450;80;-768,A:180,W:0.5,CMD:r_modellight,'
+# E1M1, a spot of the PVS budgets (inside the level: from outside it every
+# model would count) with an armor and a health box in view: the models in
+# its PVS take the level's light (the last r_modellight line of the log)
+# A shot at E1M1's first door from in front of it, then a walk into it: the
+# door opens and takes the marks along
+DOOR_SHOT = 'G:340;40;-576,A:180,P:0,W:0.6,X,W:0.4,V:1;0;0,W:1.5,V:0;0;0,CMD:r_decals,S,'
+LIT_SPOT = 'G:1392;-386;-824,A:75,W:0.5,CMD:r_modellight,CMD:r_shadows,'
 
 SCENARIOS = [
     Scenario('e1m1_finish', [('finish', ['--autotest', 'e1m1', '{out}/finish', '--demo',
@@ -119,6 +123,7 @@ SCENARIOS = [
     Scenario('quakec', [('qc', ['--autotest', 'qc:e1m1', '{out}/qc', '--demo', 'W:1,E,S,Q'], 0),
                         ('qcglide', ['--autotest', 'qc:e1m1', '{out}/qcglide', '--demo',
                                      'W:1,Y,X,W:1,X,W:2,S,W:0.05,S,W:0.05,S,CMD:profile,CMD:help,CMD:god,TAB:prof,'
+                                     'CMD:r_lerplightstyles,Z,'
                                      'CMD:map nosuchmap,CMD:map e1m2,W:1,S,Q'], 0),
                         # the same fight recorded and played back: the demo
                         # carries the step flag and the monsters glide there too
@@ -370,9 +375,12 @@ SCENARIOS = [
                        ('mlight', ['--autotest', 'e1m1', '{out}/mlight', '--demo',
                                    'W:1,CMD:r_modellight,X,W:0.4,CMD:r_modellight,CMD:r_modellight 0,W:0.5,'
                                    'CMD:r_modellight,P:-35,X,W:0.5,CMD:r_decals,S,CMD:r_decals 0,X,W:0.5,'
-                                   'CMD:r_decals,CMD:r_modellight 1,Y,' + LIT_SPOT + 'Q'], 0),
+                                   'CMD:r_decals,CMD:r_modellight 1,Y,' + 'CMD:r_decals 1,' + DOOR_SHOT + LIT_SPOT + 'Q'], 0),
                        ('mlqc', ['--autotest', 'qc:e1m1', '{out}/mlqc', '--demo',
                                  'W:1,CMD:r_modellight,P:-35,X,W:0.5,CMD:r_decals,S,Y,' + LIT_SPOT + 'Q'], 0),
+                       # a door shot in QuakeC mode, in a run of its own:
+                       # no soldier woken by an earlier shot opens the door
+                       ('mldoor', ['--autotest', 'qc:e1m1', '{out}/mldoor', '--demo', 'W:1,' + DOOR_SHOT + 'Z,Q'], 0),
                        ('mldemo', ['--autotest', 'demo1.dem', '{out}/mldemo', '--demo',
                                    'W:3,CMD:r_modellight,S,Q'], 0),
                        ('wqc', ['--autotest', 'qc:e1m1', '{out}/wqc', '--demo',
@@ -389,7 +397,7 @@ SCENARIOS = [
     # A mod's effectinfo.txt draws the shotgun's impacts in QuakeC mode
     # (and not with r_effectinfo 0)
     Scenario('fxmod', [('fx', ['-game', '{out}/fxmod', '--autotest', 'qc:e1m1', '{out}/fx', '--demo',
-                               'W:1,X,W:0.2,S,W:0.6,CMD:effect TE_TELEPORT,W:0.2,S,Q'], 0),
+                               'W:1,X,W:0.2,S,W:0.6,CMD:effect TE_TELEPORT,W:0.2,S,CMD:r_coloreddlights,Q'], 0),
                        ('fxoff', ['-game', '{out}/fxmod', '--autotest', 'qc:e1m1', '{out}/fxoff', '--demo',
                                   'W:0.5,CMD:r_effectinfo 0,W:0.5,X,W:0.2,S,Q'], 0),
                        # the same in a network game: the host's own view

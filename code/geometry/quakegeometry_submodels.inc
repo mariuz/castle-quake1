@@ -112,7 +112,7 @@ end;
 
 procedure TQuakeGeometry.SetupSubmodels(const Parent: TCastleTransform);
 var
-  I: Integer;
+  I, K, FirstSet: Integer;
   Ent: TQuakeEntity;
   MdlStr, CName: String;
   MdlIdx: Integer;
@@ -243,7 +243,11 @@ begin
         Batches := TQuakeGeomBatchDict.Create([doOwnsValues]);
         try
           T0 := Timer;
+          FirstSet := Length(FLightmapSets);
           BuildModelGeometry(MdlIdx, Root, Batches);
+          { Its lightmap shaders follow the lights only while it is drawn }
+          for K := FirstSet to High(FLightmapSets) do
+            FLightmapSets[K].Scene := Sub.Scene;
           T1 := Timer;
           Sub.Scene.Load(Root, True);
           BuildSeconds := BuildSeconds + TimerSeconds(T1, T0);

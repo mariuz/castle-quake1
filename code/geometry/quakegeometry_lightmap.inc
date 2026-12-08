@@ -170,6 +170,9 @@ begin
   Result.DLightsField := TMFVec4f.Create(Result.Effect, True, 'quake_dlights',
     [TVector4.Zero, TVector4.Zero, TVector4.Zero, TVector4.Zero]);
   Result.Effect.AddCustomField(Result.DLightsField);
+  Result.DLightColorsField := TMFVec3f.Create(Result.Effect, True, 'quake_dlight_colors',
+    [Vector3(1, 1, 1), Vector3(1, 1, 1), Vector3(1, 1, 1), Vector3(1, 1, 1)]);
+  Result.Effect.AddCustomField(Result.DLightColorsField);
 
   VertexPart := TEffectPartNode.Create;
   VertexPart.ShaderType := stVertex;

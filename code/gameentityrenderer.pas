@@ -15,7 +15,7 @@ uses
   X3DNodes,
   GameVideo,
   QuakePak, QuakeGeometry, QuakeLight, QuakeSound, QuakeParticles, QuakeMdl, QuakeSprite, QuakeDemo,
-  QuakeEffectParticles;
+  QuakeEffectParticles, QuakeDecals;
 
 type
   { What an entity is drawn with, kept from frame to frame }
@@ -75,6 +75,10 @@ type
     destructor Destroy; override;
     procedure SetupSubmodels(const Geometry: TQuakeGeometry; const ModelCount: Integer);
     procedure ClearSubmodels;
+    { After the entities were shown: hide the brush models no entity used
+      and tell the decals where the others are (marks lie on doors and
+      lifts and move with them; not on a turned one) }
+    procedure FinishSubmodels;
 
     { Show Model at Origin (Quake coordinates) in this frame and skin;
       Colors paints a player's skin (0: as it is). Time is the game's or the
@@ -162,6 +166,22 @@ begin
       Submodels[Sub.ModelIndex] := Sub;
     Sub.Transform.Exists := False;
   end;
+end;
+
+procedure TEntityRenderer.FinishSubmodels;
+var
+  I: Integer;
+begin
+  Decals.BeginMovers;
+  for I := 1 to High(Submodels) do
+    if Submodels[I] <> nil then
+    begin
+      if not SubmodelUsed[I] then
+        Submodels[I].Transform.Exists := False
+      else
+      if Submodels[I].Transform.Rotation.W = 0 then
+        Decals.AddMover(I, SubmodelOrigin[I]);
+    end;
 end;
 
 procedure TEntityRenderer.ClearSubmodels;
@@ -439,7 +459,7 @@ begin
   begin
     V.TrailFrom := Origin;
     if (Flags and MF_ROCKET) <> 0 then
-      Lighting.TriggerMuzzleFlash(Pos, 2.0);
+      Lighting.TriggerMuzzleFlash(Pos, 2.0, DLightRocket);
     Exit;
   end;
   V.TrailFrom := Origin;
@@ -451,7 +471,7 @@ begin
   if (Flags and MF_ROCKET) <> 0 then
   begin
     Particles.SpawnRocketTrail(Pos);
-    Lighting.TriggerMuzzleFlash(Pos, 2.0);
+    Lighting.TriggerMuzzleFlash(Pos, 2.0, DLightRocket);
   end else
   if (Flags and MF_GRENADE) <> 0 then
     Particles.SpawnGrenadeTrail(Pos)
@@ -579,7 +599,7 @@ begin
           ShowBeam(0, Pos, Pos2, 0.2)
         else
           ShowBeam(Kind - TE_LIGHTNING1, Pos, Pos2, 0.2);
-        Lighting.TriggerMuzzleFlash(P, 3.0);
+        Lighting.TriggerMuzzleFlash(P, 3.0, DLightLightning);
       end;
   end;
 end;

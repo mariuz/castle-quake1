@@ -202,6 +202,10 @@ def check_quakec(logs):
     result.append((anim is not None and int(anim.group(1)) >= 1 and int(anim.group(2)) >= 2,
                    'the animated textures have their own scene (%s)'
                    % ('%s shapes, %s frames' % anim.groups() if anim else 'no line')))
+    anim = re.search(r'Animated textures: (\d+) changes of a texture node, (\d+) waits out of view', logs['qcglide'])
+    result.append((anim is not None and int(anim.group(1)) >= 5 and int(anim.group(2)) > int(anim.group(1)),
+                   'and change only on the models in view (%s)'
+                   % ('%s changes, %s waits' % anim.groups() if anim else 'no line')))
     small = re.findall(r'Lightmaps of model [1-9]\d*: \d+ atlas page\(s\) of (\d+)x', logs['qcglide'])
     result.append((all(int(x) <= 128 for x in small), 'brush entities get small lightmap pages (%d logged)' % len(small)))
     # the console's commands of the QuakeC view (CMD: runs what the console runs)
@@ -221,6 +225,11 @@ def check_quakec(logs):
     result.append((bool(shown) and int(shown[-1][0]) > 1000 and int(shown[-1][1]) * 10 < int(shown[-1][0]),
                    'an entity\'s model is looked up once, not every frame (%s)'
                    % ('%s shown, %s lookups' % shown[-1] if shown else 'no line')))
+    m = re.search(r'r_lerplightstyles 1 \((\d+) styles with steps to blend, (\d+) values between steps\)',
+                  logs['qcglide'])
+    result.append((m is not None and int(m.group(1)) >= 5 and int(m.group(2)) > 100,
+                   'flickering lights are blended between their steps (%s)'
+                   % ('%s styles, %s values' % m.groups() if m else 'no line')))
     return result
 
 
@@ -341,6 +350,11 @@ def prepare_fxmod(out_dir):
         f.write(iqm_bytes([('textures/md3test/red.tga', held, faces),
                            ('textures/md3test/blue', [(x, y, z + 14, s, t, 1) for x, y, z, s, t, j in held], faces)]))
     Image.new('RGB', (16, 8), (220, 30, 30)).save(os.path.join(tex, 'red.tga'))
+    # a second skin of the soldier in a .skin file: its upper surface green
+    # (a texture of another size), a tag's line and a comment to skip
+    with open(os.path.join(d, 'progs', 'soldier.mdl_1.skin'), 'w') as f:
+        f.write('// skin 1\ntag_weapon,\nSurface1,textures/md3test/green.tga\n')
+    Image.new('RGB', (4, 4), (30, 220, 30)).save(os.path.join(tex, 'green.tga'))
     Image.new('RGB', (8, 8), (30, 30, 220)).save(os.path.join(tex, 'blue.tga'))
 
 
@@ -355,6 +369,10 @@ def check_fxmod(logs):
     result.append((len(extra) == 2 and int(extra[-1][0]) >= 1 and int(extra[-1][1]) >= 1,
                    'its sparks bounce off the walls and the impact makes a light (%s)'
                    % ('%s lights, %s hits' % extra[-1] if extra else 'no line')))
+    m = re.search(r'r_coloreddlights 1 \((\d+) dynamic lights, (\d+) with a color\)', on)
+    result.append((m is not None and int(m.group(2)) >= 1 and int(m.group(1)) > int(m.group(2)),
+                   'the impact\'s light has the effect\'s lightcolor, the muzzle flash is white (%s)'
+                   % ('%s lights, %s colored' % m.groups() if m else 'no line')))
     kept = [int(x) for x in re.findall(r'hits of the world, (\d+) kept out of walls', on)]
     result.append((len(kept) == 2 and kept[-1] >= 1,
                    'sparks jittered behind the wall they hit start in front of it (%s kept out)' % kept))
@@ -367,6 +385,9 @@ def check_fxmod(logs):
     net = [int(x) for x in re.findall(r'Effect particles: \d+ drawn, \d+ made by (\d+) effect calls', logs['fxnet'])]
     result.append((len(net) == 1 and net[0] >= 1,
                    'a network game draws the shotgun\'s impacts from it too (%s calls)' % net))
+    result.append(('Model "soldier": 2 skins from its .skin files' in on
+                   and 'Loaded model "soldier": 2 frames, 2 skins' in on,
+                   'the MD3 soldier has a second skin from its .skin file'))
     md3 = re.search(r'MD3 "soldier": 2 surfaces joined \((\d+) vertices, (\d+) triangles, textures (\d+) x (\d+)\)', on)
     result.append((md3 is not None and md3.groups() == ('8', '8', '24', '8') and 'no texture' not in on,
                    'the mod\'s MD3 soldier loads with its two textures side by side (%s)'
@@ -412,30 +433,53 @@ def check_video(logs):
                    'Video: texture filter linear, anisotropy 1, anti-aliasing 1 samples' in log,
                    'the console sets the texture filter and the anisotropy'))
     result += common_checks(logs, 'wplay') + common_checks(logs, 'wqc')
-    result += common_checks(logs, 'mlight') + common_checks(logs, 'mlqc') + common_checks(logs, 'mldemo')
+    result += common_checks(logs, 'mlight') + common_checks(logs, 'mlqc') + common_checks(logs, 'mldemo') + common_checks(logs, 'mldoor')
     lit_re = r'r_modellight (\d) \((\d+) models lit, (\d+) by dynamic lights, mean ([\d.]+)\)'
     lit = re.findall(lit_re, logs['mlight'])
     result.append((len(lit) == 6 and int(lit[0][1]) >= 1 and 0.2 < float(lit[0][3]) < 0.95,
                    'the weapon takes the light of the level (%s)'
                    % ('%s models, mean %s' % (lit[0][1], lit[0][3]) if lit else 'no line')))
-    # More than the weapon: the items and monsters in view of the spot
-    result.append((len(lit) == 6 and int(lit[5][1]) >= 10 and 0.2 < float(lit[5][3]) < 0.95,
+    # More than the weapon and fewer than all of the level's: the items and
+    # monsters in the PVS of the spot
+    result.append((len(lit) == 6 and 5 <= int(lit[5][1]) <= 20 and 0.2 < float(lit[5][3]) < 0.95,
                    'and the items and monsters in view (%s)'
                    % ('%s models, mean %s' % (lit[5][1], lit[5][3]) if len(lit) == 6 else 'no line')))
     result.append((len(lit) == 6 and lit[0][2] == '0' and int(lit[1][2]) >= 1,
                    'a shot lights the models near it'))
     result.append((len(lit) == 6 and lit[3][0] == '0' and float(lit[3][3]) == 1.0,
                    'r_modellight 0 draws them full bright'))
-    marks = re.findall(r'r_decals (\d) \((\d+) decals, (\d+) made\)', logs['mlight'])
-    result.append((len(marks) == 3 and int(marks[0][1]) >= 3 and marks[2][2] == marks[0][2],
+    marks = re.findall(r'r_decals (\d) \((\d+) decals, (\d+) made, (\d+) on doors and lifts, (\d+) moved with them\)', logs['mlight'])
+    result.append((len(marks) == 5 and int(marks[0][1]) >= 3 and marks[2][2] == marks[0][2],
                    'shots leave marks on the floor, none with r_decals 0 (%s)'
                    % (', '.join('%s made' % m[2] for m in marks) if marks else 'no line')))
-    marks = re.findall(r'r_decals (\d) \((\d+) decals, (\d+) made\)', logs['mlqc'])
+    result.append((len(marks) == 5 and int(marks[4][3]) >= 3 and int(marks[4][4]) >= 10,
+                   'a shot at a door leaves marks that move with it (%s)'
+                   % ('%s on the door, %s moves' % marks[4][3:5] if len(marks) == 5 else 'no line')))
+    glow = re.findall(r'Skin 0 of "(\w+)": (\d+) fullbright pixels keep their brightness', logs['mlqc'])
+    result.append((len(glow) >= 1, 'the fullbright pixels of lit models keep their brightness (%s)'
+                   % ', '.join('%s %s' % g for g in glow)))
+    marks = re.findall(r'r_decals (\d) \((\d+) decals, (\d+) made, (\d+) on doors and lifts, (\d+) moved with them\)', logs['mlqc'])
     result.append((len(marks) == 1 and int(marks[0][1]) >= 3,
                    'and in QuakeC mode (%s)' % (marks[0][1] if marks else 'no line')))
+    marks = re.findall(r'r_decals 1 \(\d+ decals, \d+ made, (\d+) on doors and lifts, (\d+) moved with them\)',
+                       logs['mldoor'])
+    result.append((len(marks) == 1 and int(marks[0][0]) >= 3 and int(marks[0][1]) >= 10,
+                   'on a door too, which takes them along (%s)'
+                   % ('%s on the door, %s moves' % marks[0] if marks else 'no line')))
+    m = re.search(r'Lightstyles: (\d+) sends to (\d+) lightmap shaders since the level loaded, '
+                  r'(\d+) waits of brush entities out of view, (\d+) sends of dynamic lights', logs['mldoor'])
+    result.append((m is not None and int(m.group(3)) > int(m.group(1)) and 1 <= int(m.group(4)) < int(m.group(3)),
+                   'the lightmap shaders of brush entities out of view are left alone (%s)'
+                   % ('%s sends, %s shaders, %s waits, %s of dynamic lights' % m.groups() if m else 'no line')))
+    for name, what in (('mlight', 'the play view'), ('mlqc', 'QuakeC mode')):
+        m = re.search(r'r_shadows 1 \((\d+) shadows under (\d+) models\)', logs[name])
+        result.append((m is not None and 5 <= int(m.group(1)) <= int(m.group(2)),
+                       'a soft shadow lies under the monsters and items in %s (%s)'
+                       % (what, '%s under %s models' % m.groups() if m else 'no line')))
     for name, what in (('mlqc', 'QuakeC mode'), ('mldemo', 'a demo')):
         other = re.findall(lit_re, logs[name])
-        result.append((len(other) >= 1 and int(other[-1][1]) >= 10 and 0.2 < float(other[-1][3]) < 0.95,
+        result.append((len(other) >= 1 and (5 <= int(other[-1][1]) <= 20 or name == 'mldemo') and
+                       int(other[-1][1]) >= 5 and 0.2 < float(other[-1][3]) < 0.95,
                        'and in %s (%s)' % (what, '%s models, mean %s' % other[-1][1::2] if other else 'no line')))
     menu = logs['gfxmenu']
     result += common_checks(logs, 'gfxmenu')

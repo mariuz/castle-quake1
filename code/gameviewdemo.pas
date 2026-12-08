@@ -918,9 +918,7 @@ begin
       ShowVisual(FVisuals[I], FDemo.Entities[I].State, Dt);
     end else
       FRenderer.Hide(FVisuals[I]);
-  for I := 1 to High(FRenderer.Submodels) do
-    if (FRenderer.Submodels[I] <> nil) and not FRenderer.SubmodelUsed[I] then
-      FRenderer.Submodels[I].Transform.Exists := False;
+  FRenderer.FinishSubmodels;
 
   { Static entities (torches, decorations) }
   if Length(FStaticVisuals) < Length(FDemo.Statics) then

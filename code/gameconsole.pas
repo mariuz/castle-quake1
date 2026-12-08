@@ -35,7 +35,7 @@ implementation
 
 uses
   Math, CastleLog,
-  GameVideo, GameTranslate, QuakePalette, QuakeProgs, QuakeCaptions, QuakeModelLight, QuakeDecals;
+  GameVideo, GameTranslate, QuakePalette, QuakeProgs, QuakeCaptions, QuakeModelLight, QuakeDecals, QuakeLight, QuakeBlobShadows;
 
 function IsOn(const Args: String): Boolean;
 begin
@@ -115,6 +115,12 @@ begin
     Value := @ModelLight
   else if Cmd = 'r_decals' then
     Value := @DecalsEnabled
+  else if Cmd = 'r_lerplightstyles' then
+    Value := @LightStyleLerp
+  else if Cmd = 'r_coloreddlights' then
+    Value := @DLightColors
+  else if Cmd = 'r_shadows' then
+    Value := @BlobShadowsEnabled
   else
     Value := @ProgsExtensions;
   if Args <> '' then
@@ -128,11 +134,20 @@ begin
   if Cmd = 'r_modellight' then
     Result := Result + ' (' + ModelLightStats + ')';
   if Cmd = 'r_decals' then
-    Result := Result + Format(' (%d decals, %d made)', [Decals.Count, Decals.Made]);
+    Result := Result + Format(' (%d decals, %d made, %d on doors and lifts, %d moved with them)',
+      [Decals.Count, Decals.Made, Decals.MadeOnMovers, Decals.Moved]);
+  if (Cmd = 'r_lerplightstyles') and (Lighting <> nil) then
+    Result := Result + Format(' (%d styles with steps to blend, %d values between steps)',
+      [Lighting.BlendedStyles, Lighting.BlendedValues]);
+  if (Cmd = 'r_coloreddlights') and (Lighting <> nil) then
+    Result := Result + Format(' (%d dynamic lights, %d with a color)',
+      [Lighting.DLightsAdded, Lighting.DLightsColored]);
+  if Cmd = 'r_shadows' then
+    Result := Result + Format(' (%d shadows under %d models)', [BlobShadows.Count, BlobShadows.Models]);
 end;
 
 const
-  Commands: array[0..13] of TSettingsCommand = (
+  Commands: array[0..15] of TSettingsCommand = (
     (Names: 'fov'; Help: '  fov <degrees>  - Field of view at 4:3 (wider screens see more)'; Run: @CmdVideo),
     (Names: 'gamma'; Help: '  gamma <0.4..1.5> - Brightness, lower is brighter'; Run: @CmdVideo),
     (Names: 'cl_bob r_drawviewmodel';
@@ -160,7 +175,13 @@ const
     (Names: 'r_effectinfo';
      Help: '  r_effectinfo <0|1> - A mod''s effectinfo.txt draws the explosions, impacts and trails';
      Run: @CmdSwitch),
-    (Names: ''; Help: ''; Run: nil)
+    (Names: 'r_lerplightstyles';
+     Help: '  r_lerplightstyles <0|1> - Flickering and pulsing lights change smoothly'; Run: @CmdSwitch),
+    (Names: 'r_coloreddlights';
+     Help: '  r_coloreddlights <0|1> - Explosions, lightning and effects light the level in their color';
+     Run: @CmdSwitch),
+    (Names: 'r_shadows';
+     Help: '  r_shadows <0|1> - A soft shadow under monsters and items (lightmap lighting)'; Run: @CmdSwitch)
   );
 
 function RunSettingsCommand(const Cmd, Args: String; out Reply: String): Boolean;

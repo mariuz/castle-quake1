@@ -1270,3 +1270,12 @@ msgstr "Effekte der Mods"
 
 msgid "Back to Options"
 msgstr "Zurück zu den Optionen"
+
+msgid "  r_lerplightstyles <0|1> - Flickering and pulsing lights change smoothly"
+msgstr "  r_lerplightstyles <0|1> - Flackernde und pulsierende Lichter ändern sich weich"
+
+msgid "  r_coloreddlights <0|1> - Explosions, lightning and effects light the level in their color"
+msgstr "  r_coloreddlights <0|1> - Explosionen, Blitze und Effekte beleuchten den Level in ihrer Farbe"
+
+msgid "  r_shadows <0|1> - A soft shadow under monsters and items (lightmap lighting)"
+msgstr "  r_shadows <0|1> - Ein weicher Schatten unter Monstern und Gegenständen (Lightmap-Beleuchtung)"
