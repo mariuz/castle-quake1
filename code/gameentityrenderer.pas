@@ -68,6 +68,8 @@ type
       SubmodelUsed before it shows its entities and hides the unused after }
     Submodels: array of TQuakeSubmodel;
     SubmodelUsed: array of Boolean;
+    { Entities put on another one's tag since the start (Attach) }
+    Attached: Integer;
     SubmodelOrigin: array of TVector3;
     { Items: where the visuals are added; NamePrefix names their components
       for the inspector ("edict", "entity") }
@@ -85,6 +87,11 @@ type
       demo's clock (pose blending, sprite frames, spinning items). }
     procedure Show(var V: TEntityVisual; const Model: String; const Origin, Angles: TVector3;
       const Frame, Skin, Effects, Colors: Integer; const Time, Dt: Single);
+    { Put Child (just shown, with its origin and angles relative) on tag
+      Tag of Parent's model in ParentFrame (-1: Parent's origin); False
+      and hidden when Parent is not shown }
+    function Attach(var Child: TEntityVisual; const Parent: TEntityVisual;
+      const ParentFrame, Tag: Integer): Boolean;
     procedure Hide(var V: TEntityVisual);
     procedure FreeVisual(var V: TEntityVisual);
     { Entities shown with a model, sprite or brush model file since the
@@ -207,6 +214,33 @@ begin
   V.Sprite := False;
   V.MoveValid := False;
   V.TrailValid := False;
+end;
+
+function TEntityRenderer.Attach(var Child: TEntityVisual; const Parent: TEntityVisual;
+  const ParentFrame, Tag: Integer): Boolean;
+var
+  TagOrigin, Pos: TVector3;
+  TagRot: TQuaternion;
+  Rot: TVector4;
+begin
+  Result := False;
+  if (Child.Transform = nil) or not Child.Transform.Exists then
+    Exit;
+  if (Parent.Transform = nil) or not Parent.Transform.Exists then
+  begin
+    Hide(Child);
+    Exit;
+  end;
+  TagOrigin := TVector3.Zero;
+  TagRot := TQuaternion.ZeroRotation;
+  if Parent.Mdl <> nil then
+    Parent.Mdl.TagPlace(ParentFrame, Tag, TagOrigin, TagRot);
+  ComposeAttachment(Parent.Transform.Translation, Parent.Transform.Rotation, TagOrigin, TagRot,
+    Child.Transform.Translation, Child.Transform.Rotation, Pos, Rot);
+  Child.Transform.Translation := Pos;
+  Child.Transform.Rotation := Rot;
+  Inc(Attached);
+  Result := True;
 end;
 
 procedure TEntityRenderer.Hide(var V: TEntityVisual);

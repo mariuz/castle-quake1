@@ -218,6 +218,9 @@ type
     FEdicts: array of TProgCell;   { MaxEdicts * FEntityFields }
     FEdictFree: array of Boolean;
     FEdictFreeTime: array of Single;
+    { setattachment: the entity each edict hangs on (0: none) and the tag
+      of that one's model, counted from 1 (0: its origin) }
+    FAttachEnt, FAttachTag: array of Integer;
     FNumEdicts: Integer;
     FDynStrings: TStringList;      { engine made strings, referenced as negative offsets }
     FTempStrings: array[0..15] of Integer;
@@ -372,6 +375,9 @@ type
     procedure PF_findchainfloat;
     procedure PF_findchainflags;
     procedure PF_copyentity;
+    procedure PF_setattachment;
+    procedure PF_gettagindex;
+    function ModelTagIndex(const E: Integer; const TagName: String): Integer;
     procedure PF_tracebox;
     procedure PF_checkpvs;
     procedure PF_clientcommand;
@@ -452,6 +458,14 @@ type
     function AllocEdict: Integer;
     procedure FreeEdict(const E: Integer);
     function EdictFree(const E: Integer): Boolean;
+    { Is E attached to another entity (setattachment)? Tag is the tag of
+      Parent's model from 0, or -1 for its origin }
+    function Attachment(const E: Integer; out Parent, Tag: Integer): Boolean;
+    { Did the progs attach anything yet? }
+    function HasAttachments: Boolean;
+    { setattachment: draw E on tag TagName of Holder's model (the world
+      lets it go); the tag's number from 1, 0 when the model has none }
+    function SetAttachment(const E, Holder: Integer; const TagName: String): Integer;
     property NumEdicts: Integer read FNumEdicts;
     function ParmString(const N: Integer): String;
     { Run builtin Num with ArgC arguments already in the parm globals
@@ -520,7 +534,7 @@ type
 implementation
 
 uses
-  CastleDownload, CastleUriUtils;
+  CastleDownload, CastleUriUtils, QuakeMdl;
 
 {$I quakeprogs_ext.inc}
 
@@ -1127,9 +1141,28 @@ begin
   if (E <= 0) or (E >= MaxEdicts) or FEdictFree[E] then
     Exit;
   FEdictFree[E] := True;
+  if E <= High(FAttachEnt) then
+    FAttachEnt[E] := 0;
   FEdictFreeTime[E] := Global(FGTime)^.F;
   FillChar(FEdicts[E * FEntityFields], FEntityFields * SizeOf(TProgCell), 0);
   Inc(Statistics.Removed);
+end;
+
+function TQuakeProgs.HasAttachments: Boolean;
+begin
+  Result := Length(FAttachEnt) > 0;
+end;
+
+function TQuakeProgs.Attachment(const E: Integer; out Parent, Tag: Integer): Boolean;
+begin
+  Parent := 0;
+  Tag := -1;
+  Result := False;
+  if (E <= 0) or (E > High(FAttachEnt)) or (FAttachEnt[E] <= 0) or EdictFree(FAttachEnt[E]) then
+    Exit;
+  Parent := FAttachEnt[E];
+  Tag := FAttachTag[E] - 1;
+  Result := True;
 end;
 
 function TQuakeProgs.EdictFree(const E: Integer): Boolean;

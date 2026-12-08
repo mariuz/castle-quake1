@@ -6,7 +6,7 @@
 const
   { The extensions checkextension says yes to: each one's builtins are
     here (or, like the fog and turning brush entities, done elsewhere) }
-  SupportedExtensions: array[0..32] of String = (
+  SupportedExtensions: array[0..33] of String = (
     'FTE_ENT_SKIN_CONTENTS',
     'DP_SV_POINTPARTICLES', 'FTE_SV_POINTPARTICLES', 'DP_TE_PARTICLERAIN', 'DP_TE_PARTICLESNOW',
     'DP_QC_ASINACOSATANATAN2TAN', 'DP_QC_COPYENTITY', 'DP_QC_CVAR_STRING', 'DP_QC_EDICT_NUM',
@@ -14,10 +14,11 @@ const
     'DP_QC_FINDFLOAT', 'DP_QC_MINMAXBOUND', 'DP_QC_RANDOMVEC', 'DP_QC_SINCOSSQRTPOW', 'DP_QC_SPRINTF',
     'DP_QC_STRING_CASE_FUNCTIONS', 'DP_QC_STRREPLACE', 'DP_QC_TOKENIZEBYSEPARATOR', 'DP_QC_TRACEBOX',
     'DP_QC_VECTORVECTORS', 'DP_REGISTERCVAR', 'DP_GFX_FOG', 'DP_SV_ROTATINGBMODEL', 'DP_QC_LOG',
-    'FRIK_FILE', 'FTE_STRINGS', 'KRIMZON_SV_PARSECLIENTCOMMAND', 'FTE_QC_CHECKPVS', 'DP_QC_NUM_FOR_EDICT');
+    'FRIK_FILE', 'FTE_STRINGS', 'KRIMZON_SV_PARSECLIENTCOMMAND', 'FTE_QC_CHECKPVS', 'DP_QC_NUM_FOR_EDICT',
+    'DP_GFX_QUAKE3MODELTAGS');
 
   { name -> number, for builtins declared #0 and for builtin_find }
-  ExtBuiltinNames: array[0..79] of record Name: String; Num: Integer; end = (
+  ExtBuiltinNames: array[0..81] of record Name: String; Num: Integer; end = (
     (Name: 'sin'; Num: 60), (Name: 'cos'; Num: 61), (Name: 'sqrt'; Num: 62), (Name: 'etos'; Num: 65),
     (Name: 'stof'; Num: 81), (Name: 'tracebox'; Num: 90), (Name: 'randomvec'; Num: 91),
     (Name: 'registercvar'; Num: 93), (Name: 'min'; Num: 94), (Name: 'max'; Num: 95),
@@ -33,7 +34,8 @@ const
     (Name: 'strncmp'; Num: 228), (Name: 'strcasecmp'; Num: 229), (Name: 'strncasecmp'; Num: 230),
     (Name: 'checkpvs'; Num: 240), (Name: 'addstat'; Num: 232),
     (Name: 'particleeffectnum'; Num: 335), (Name: 'trailparticles'; Num: 336), (Name: 'pointparticles'; Num: 337),
-    (Name: 'te_particlerain'; Num: 409), (Name: 'te_particlesnow'; Num: 410), (Name: 'copyentity'; Num: 400), (Name: 'findchain'; Num: 402),
+    (Name: 'te_particlerain'; Num: 409), (Name: 'te_particlesnow'; Num: 410), (Name: 'copyentity'; Num: 400),
+    (Name: 'setattachment'; Num: 443), (Name: 'gettagindex'; Num: 451), (Name: 'findchain'; Num: 402),
     (Name: 'findchainfloat'; Num: 403), (Name: 'findchainentity'; Num: 403),
     (Name: 'vectorvectors'; Num: 432), (Name: 'clientcommand'; Num: 440), (Name: 'tokenize'; Num: 441),
     (Name: 'argv'; Num: 442), (Name: 'cvar_string'; Num: 448), (Name: 'findflags'; Num: 449),
@@ -136,6 +138,8 @@ begin
   FBuiltins[409] := @PF_te_particlerain;
   FBuiltins[410] := @PF_te_particlesnow;
   FBuiltins[400] := @PF_copyentity;
+  FBuiltins[443] := @PF_setattachment;
+  FBuiltins[451] := @PF_gettagindex;
   FBuiltins[402] := @PF_findchain;
   FBuiltins[403] := @PF_findchainfloat;
   FBuiltins[432] := @PF_vectorvectors;
@@ -522,6 +526,68 @@ begin
     Exit;
   Move(FEdicts[Src * FEntityFields], FEdicts[Dst * FEntityFields], FEntityFields * SizeOf(TProgCell));
   FHost.SetOrigin(Self, Dst, FieldVector(Dst, FFOrigin));
+end;
+
+{ The tag of E's model by name, from 1; 0 when the model has none (a brush
+  model, a sprite, an Alias model) }
+function TQuakeProgs.ModelTagIndex(const E: Integer; const TagName: String): Integer;
+var
+  ModelName, Ext: String;
+  Mdl: TQuakeMdl;
+begin
+  Result := 0;
+  if (E <= 0) or (E >= MaxEdicts) or EdictFree(E) or (TagName = '') or (MdlManager = nil) then
+    Exit;
+  ModelName := FieldString(E, FFModel);
+  Ext := LowerCase(ExtractFileExt(ModelName));
+  if (ModelName = '') or (ModelName[1] = '*') or (Ext = '.spr') or (Ext = '.bsp') or
+     not Pak.FileExists(LowerCase(ModelName)) then
+    Exit;
+  Mdl := MdlManager.GetModel(ModelName);
+  if Mdl <> nil then
+    Result := Mdl.TagIndex(TagName) + 1;
+end;
+
+{ void setattachment(entity e, entity tagentity, string tagname)
+  (DP_GFX_QUAKE3MODELTAGS): e is drawn on that tag of tagentity's model,
+  its origin and angles relative to it; world as tagentity lets it go }
+procedure TQuakeProgs.PF_setattachment;
+begin
+  SetAttachment(ParmEntity(0), ParmEntity(1), ParmString(2));
+end;
+
+function TQuakeProgs.SetAttachment(const E, Holder: Integer; const TagName: String): Integer;
+var
+  Ofs: Integer;
+begin
+  Result := 0;
+  if (E <= 0) or (E >= MaxEdicts) or (Holder < 0) or (Holder >= MaxEdicts) or (Holder = E) then
+    Exit;
+  if Length(FAttachEnt) < MaxEdicts then
+  begin
+    SetLength(FAttachEnt, MaxEdicts);
+    SetLength(FAttachTag, MaxEdicts);
+  end;
+  Result := ModelTagIndex(Holder, TagName);
+  FAttachEnt[E] := Holder;
+  FAttachTag[E] := Result;
+  { The fields a mod declares for it (dpextensions.qc) }
+  Ofs := FieldOfs('tag_entity');
+  if Ofs >= 0 then
+    Field(E, Ofs)^.I := Holder;
+  Ofs := FieldOfs('tag_index');
+  if Ofs >= 0 then
+    Field(E, Ofs)^.F := Result;
+  if Holder = 0 then
+    WritelnLog('QuakeProgs', 'setattachment: edict %d let go', [E])
+  else
+    WritelnLog('QuakeProgs', 'setattachment: edict %d on tag "%s" (%d) of edict %d', [E, TagName, Result, Holder]);
+end;
+
+{ float gettagindex(entity e, string tagname): from 1, 0 without it }
+procedure TQuakeProgs.PF_gettagindex;
+begin
+  ReturnFloat(ModelTagIndex(ParmEntity(0), ParmString(1)));
 end;
 
 procedure TQuakeProgs.PF_tracebox;

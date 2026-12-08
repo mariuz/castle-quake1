@@ -38,6 +38,7 @@ type
     FHud: TQuakeHud;
     FTouch: TQuakeTouchControls;
     FVisuals: array of TQcVisual;
+    FAttachPending: array of Boolean;
     FStaticVisuals: array of TQcVisual;
     { Draws the entities (shared with the demo / network view) }
     FRenderer: TEntityRenderer;
@@ -96,6 +97,7 @@ type
     function ViewYawPitch(out Yaw, Pitch: Single): Boolean;
     { Draw only the entities and brush models in the camera's PVS }
     procedure CullVisuals;
+    procedure AttachVisuals;
     procedure ApplyStuffed;
     procedure LogDrawnEntities;
     { The script's CMD: in QuakeC mode: effect <name> [count] (an
@@ -270,6 +272,38 @@ begin
   if Lighting <> nil then
     Lighting.ResetStyles;
   inherited Stop;
+end;
+
+{ The entities the progs attached to another one (setattachment) go to
+  the tag of its model; one that hangs on an attached one waits for it }
+procedure TViewQc.AttachVisuals;
+var
+  E, Holder, TagIdx, Last: Integer;
+  Changed: Boolean;
+begin
+  Last := Min(FGame.Progs.NumEdicts - 1, High(FVisuals));
+  if Length(FAttachPending) <= Last then
+    SetLength(FAttachPending, Last + 1);
+  for E := 0 to Last do
+    FAttachPending[E] := (E >= 2) and FGame.Progs.Attachment(E, Holder, TagIdx);
+  repeat
+    Changed := False;
+    for E := 2 to Last do
+      if FAttachPending[E] and FGame.Progs.Attachment(E, Holder, TagIdx) and
+         ((Holder > Last) or not FAttachPending[Holder]) then
+      begin
+        FAttachPending[E] := False;
+        Changed := True;
+        if Holder > Last then
+          FRenderer.Hide(FVisuals[E])
+        else
+          FRenderer.Attach(FVisuals[E], FVisuals[Holder], FGame.EntityFrame(Holder), TagIdx);
+      end;
+  until not Changed;
+  { A ring of attachments has no place }
+  for E := 2 to Last do
+    if FAttachPending[E] then
+      FRenderer.Hide(FVisuals[E]);
 end;
 
 procedure TViewQc.CullVisuals;
@@ -613,8 +647,8 @@ procedure TViewQc.RunQcCommand(const Line: String);
 
 var
   Parts, Lines: TStringArray;
-  Reply, Cmd, Args, HelpLine: String;
-  Num, N: Integer;
+  Reply, Cmd, Args, HelpLine, TagName: String;
+  Num, N, TagNum: Integer;
   Org: TVector3;
   Total: Int64;
   HelpLines: TStringList;
@@ -670,6 +704,19 @@ begin
       HandleEffect(False, Num, 0, Org, TVector3.Zero, 1);
     Say(Format('Effect "%s" (%d): %d particles at %.0f %.0f %.0f', [Parts[1], Num, N, Org.X, Org.Y, Org.Z]));
   end else
+  if (Cmd = 'attach') and (Length(Parts) > 2) then
+  begin
+    { What a mod's setattachment does, by hand }
+    if Length(Parts) > 3 then
+      TagName := Parts[3]
+    else
+      TagName := '';
+    if FGame.AttachByClass(Parts[1], Parts[2], TagName, N, Num, TagNum) then
+      Say(Format('Attached %s (edict %d) to %s (edict %d), tag "%s" (%d)',
+        [Parts[1], N, Parts[2], Num, TagName, TagNum]))
+    else
+      Say(Format('No %s and %s to attach', [Parts[1], Parts[2]]));
+  end else
   if Cmd = 'profile' then
   begin
     { Where the progs spend their statements since the last profile }
@@ -685,6 +732,7 @@ begin
     Say(Tr('Commands:'));
     Say(Tr('  map <name>, god, give - Another map, god mode, all weapons (QuakeC mode)'));
     Say(Tr('  profile, effect <name> [count] - QuakeC statements per function, a mod''s particle effect'));
+    Say(Tr('  attach <class> <class> [tag] - Put an entity on a tag of another one''s model (QuakeC mode)'));
     HelpLines := TStringList.Create;
     try
       SettingsCommandHelp(HelpLines);
@@ -1128,6 +1176,9 @@ begin
       if FGeometry <> nil then
         FGeometry.UpdatePartsText(1); { counted from here }
       if FGeometry <> nil then
+        if FGame.Progs.HasAttachments then
+          WritelnLog('GameViewQc', 'Attachments: %d entities put on a tag of another one since the start',
+            [FRenderer.Attached]);
         WritelnLog('GameViewQc', 'Animated textures: %d changes of a texture node, %d waits out of view since the ' +
           'level loaded', [FGeometry.AnimChanged, FGeometry.AnimWaited]);
       for P := 0 to High(FBenchOther) do
@@ -1300,6 +1351,8 @@ begin
   for E := FGame.Progs.NumEdicts to High(FVisuals) do
     FRenderer.Hide(FVisuals[E]);
   FRenderer.FinishSubmodels;
+  if FGame.Progs.HasAttachments then
+    AttachVisuals;
   if (FGame.PlayerEffects and EF_MUZZLEFLASH) <> 0 then
     Lighting.TriggerMuzzleFlash(FViewport.Camera.Translation + FViewport.Camera.Direction * 20, 2.5);
 

@@ -1279,3 +1279,6 @@ msgstr "  r_coloreddlights <0|1> - Las explosiones, los rayos y los efectos ilum
 
 msgid "  r_shadows <0|1> - A soft shadow under monsters and items (lightmap lighting)"
 msgstr "  r_shadows <0|1> - Una sombra suave bajo los monstruos y los objetos (iluminación por lightmaps)"
+
+msgid "  attach <class> <class> [tag] - Put an entity on a tag of another one's model (QuakeC mode)"
+msgstr "  attach <class> <class> [tag] - Sujetar una entidad a un tag del modelo de otra (modo QuakeC)"

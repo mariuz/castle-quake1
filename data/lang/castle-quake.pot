@@ -485,6 +485,10 @@ msgstr ""
 msgid "  profile, effect <name> [count] - QuakeC statements per function, a mod's particle effect"
 msgstr ""
 
+#: code/gameviewqc.pas
+msgid "  attach <class> <class> [tag] - Put an entity on a tag of another one's model (QuakeC mode)"
+msgstr ""
+
 #: code/quakecaptions.pas
 msgid "behind"
 msgstr ""

@@ -9,7 +9,7 @@ program quaketests;
 
 uses
   SysUtils, Classes, Math, Generics.Collections,
-  CastleVectors, CastleUriUtils, CastleLog, CastleDownload, CastleFilesUtils,
+  CastleVectors, CastleQuaternions, CastleUriUtils, CastleLog, CastleDownload, CastleFilesUtils,
   CastleKeysMouse, CastleConfig, CastleTransform, CastleGameControllers,
   QuakePak, QuakePalette, QuakeMdl, QuakeRecords, QuakeSprite, CastleScene, X3DNodes, QuakeBsp, QuakePhysics, QuakeProgs, QuakeSaveGame, QuakeDemo, GameInput, GameVideo, GameScreen, QuakeWebSocketRelay, CastleInternalSoundFile,
   QuakeRandomMap, QuakeCaptions, QuakeMapBrowser, GameTranslate, QuakeNet, Sockets, GameFontUi,
@@ -226,7 +226,7 @@ end;
 procedure TestProgsExtensions;
 var
   Progs: TQuakeProgs;
-  E, F: Integer;
+  E, F, Holder, Tag: Integer;
 
   procedure SetS(const N: Integer; const S: String);
   begin
@@ -359,6 +359,34 @@ begin
     SetS(0, 'qc_test_var');
     Progs.CallBuiltin(448, 1);
     CheckEqualsStr('5', RetS, 'cvar_string');
+
+    { setattachment (DP_GFX_QUAKE3MODELTAGS) }
+    SetS(0, 'DP_GFX_QUAKE3MODELTAGS');
+    Check(Progs.CallBuiltin(99, 1) and (RetF = 1), 'checkextension DP_GFX_QUAKE3MODELTAGS');
+    E := Progs.AllocEdict;
+    F := Progs.AllocEdict;
+    Check(not Progs.Attachment(E, Holder, Tag), 'a new entity hangs on nothing');
+    Progs.Global(OFS_PARM0)^.I := E;
+    Progs.Global(OFS_PARM0 + 3)^.I := F;
+    SetS(2, 'tag_weapon');
+    Check(Progs.CallBuiltin(443, 3), 'setattachment is builtin 443');
+    Check(Progs.Attachment(E, Holder, Tag) and (Holder = F) and (Tag = -1),
+      'the entity hangs on the other one, on its origin when its model has no such tag');
+    Check(not Progs.Attachment(F, Holder, Tag), 'not the other way round');
+    Progs.Global(OFS_PARM0)^.I := F;
+    SetS(1, 'tag_weapon');
+    Check(Progs.CallBuiltin(451, 2) and (RetF = 0), 'gettagindex: 0 for a model without the tag');
+    Progs.Global(OFS_PARM0)^.I := E;
+    Progs.Global(OFS_PARM0 + 3)^.I := 0;
+    SetS(2, '');
+    Progs.CallBuiltin(443, 3);
+    Check(not Progs.Attachment(E, Holder, Tag), 'the world as the holder lets it go');
+    Progs.SetAttachment(E, F, '');
+    Check(Progs.Attachment(E, Holder, Tag), 'attached again');
+    Progs.FreeEdict(F);
+    Check(not Progs.Attachment(E, Holder, Tag), 'a holder that was removed holds nothing');
+    Progs.SetAttachment(E, E, '');
+    Check(not Progs.Attachment(E, Holder, Tag), 'an entity does not hang on itself');
   finally
     Progs.Free;
   end;
@@ -812,6 +840,9 @@ var
   S: TMemoryStream;
   Mdl: TQuakeMdl;
   SurfaceStart, I: Integer;
+  TagOrigin, AttPos: TVector3;
+  TagRot: TQuaternion;
+  AttRot: TVector4;
 
   procedure Int(const V: LongInt);
   begin
@@ -845,13 +876,22 @@ begin
   Mdl := TQuakeMdl.Create('md3test');
   try
     Txt('IDP3', 4); Int(15); Txt('test', 64);
-    Int(0); Int(2); Int(0); Int(1); Int(0);           { flags, frames, tags, surfaces, skins }
-    Int(108); Int(108 + 112); Int(108 + 112); Int(0);  { the frames, tags, surfaces, end }
+    Int(0); Int(2); Int(1); Int(1); Int(0);           { flags, frames, tags, surfaces, skins }
+    Int(108); Int(108 + 112); Int(108 + 112 + 224); Int(0);  { the frames, tags, surfaces, end }
     for I := 0 to 1 do
     begin
       Flt(-8); Flt(-8); Flt(-8); Flt(8); Flt(8); Flt(8); Flt(0); Flt(0); Flt(0); Flt(12);
       Txt('pose' + IntToStr(I), 16);
     end;
+    { One tag: in the first frame 20 ahead and 40 up, as the model stands;
+      in the second 8 higher and turned a quarter to the left (its
+      forward is Quake's Y, its left Quake's -X) }
+    Txt('tag_Weapon', 64);
+    Flt(20); Flt(0); Flt(40);
+    Flt(1); Flt(0); Flt(0); Flt(0); Flt(1); Flt(0); Flt(0); Flt(0); Flt(1);
+    Txt('tag_Weapon', 64);
+    Flt(20); Flt(0); Flt(48);
+    Flt(0); Flt(1); Flt(0); Flt(-1); Flt(0); Flt(0); Flt(0); Flt(0); Flt(1);
     SurfaceStart := S.Position;
     Txt('IDP3', 4); Txt('surface', 64);
     Int(0); Int(2); Int(1); Int(3); Int(1);            { flags, frames, shaders, vertices, triangles }
@@ -876,6 +916,33 @@ begin
     CheckVector(Vector3(0, 8, 0), Mdl.Frames[0].Coords[2], 0.01, 'a vertex of the first frame');
     CheckVector(Vector3(0, 24, 0), Mdl.Frames[1].Coords[2], 0.01, 'and of the second');
     Check(Mdl.FindFrame('pose') = 0, 'frames are found by name');
+    { Its tag, a place for every frame }
+    CheckEquals(1, Mdl.TagCount, 'one tag');
+    CheckEquals(0, Mdl.TagIndex('TAG_weapon'), 'found by its name, whatever the case');
+    CheckEquals(-1, Mdl.TagIndex('tag_head'), 'and not another one');
+    Check(Mdl.TagPlace(0, 0, TagOrigin, TagRot), 'the tag has a place');
+    CheckVector(Vector3(20, 40, 0), TagOrigin, 0.01, 'Quake (20, 0, 40) is CGE (20, 40, 0)');
+    CheckVector(Vector3(5, 0, 0), TagRot.Rotate(Vector3(5, 0, 0)), 0.01, 'not turned in the first frame');
+    Mdl.TagPlace(1, 0, TagOrigin, TagRot);
+    CheckVector(Vector3(20, 48, 0), TagOrigin, 0.01, 'higher in the second frame');
+    { forward (CGE X) becomes Quake's Y, which is CGE's -Z }
+    CheckVector(Vector3(0, 0, -5), TagRot.Rotate(Vector3(5, 0, 0)), 0.01, 'and turned a quarter to the left');
+    CheckVector(Vector3(0, 5, 0), TagRot.Rotate(Vector3(0, 5, 0)), 0.01, 'about the height');
+    Check(not Mdl.TagPlace(0, 3, TagOrigin, TagRot), 'a tag the model does not have has no place');
+    Mdl.TagPlace(1, 0, TagOrigin, TagRot);
+    { An entity on the tag (setattachment): the holder at (100, 0, 0)
+      turned a quarter to the left itself, the entity 10 ahead of the tag.
+      The tag is then at 100 + (0, 48, -20); the entity's 10 ahead,
+      turned twice, point back along X. }
+    ComposeAttachment(Vector3(100, 0, 0), Vector4(0, 1, 0, Pi / 2), TagOrigin, TagRot,
+      Vector3(10, 0, 0), Vector4(0, 1, 0, 0), AttPos, AttRot);
+    CheckVector(Vector3(90, 48, -20), AttPos, 0.01, 'an attached entity''s place: the holder, the tag, its own');
+    CheckNear(Pi, Abs(AttRot.W), 0.01, 'and its turn is the sum of the holder''s and the tag''s');
+    CheckNear(1, Abs(AttRot.Y), 0.01, 'about the height');
+    { Without a tag it stays on the holder's origin }
+    ComposeAttachment(Vector3(100, 0, 0), Vector4(0, 1, 0, 0), TVector3.Zero, TQuaternion.ZeroRotation,
+      Vector3(0, 7, 0), Vector4(0, 1, 0, 0), AttPos, AttRot);
+    CheckVector(Vector3(100, 7, 0), AttPos, 0.01, 'on the holder''s origin without a tag');
     { A file cut short does not load (and does not read past its end) }
     S.Size := SurfaceStart + 150;
     S.Position := 0;

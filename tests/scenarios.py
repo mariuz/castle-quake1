@@ -399,7 +399,8 @@ SCENARIOS = [
     Scenario('fxmod', [('fx', ['-game', '{out}/fxmod', '--autotest', 'qc:e1m1', '{out}/fx', '--demo',
                                'W:1,X,W:0.2,S,W:0.6,CMD:effect TE_TELEPORT,W:0.2,S,CMD:r_coloreddlights,Q'], 0),
                        ('fxoff', ['-game', '{out}/fxmod', '--autotest', 'qc:e1m1', '{out}/fxoff', '--demo',
-                                  'W:0.5,CMD:r_effectinfo 0,W:0.5,X,W:0.2,S,Q'], 0),
+                                  'W:0.5,CMD:r_effectinfo 0,W:0.5,X,W:0.2,S,' +
+                                  'W:2,CMD:attach item_shells monster_army tag_weapon,W:1,Z,Q'], 0),
                        # the same in a network game: the host's own view
                        ('fxnet', ['-game', '{out}/fxmod', '--autotest', 'host:e1m1', '{out}/fxnet', '--demo',
                                   'W:4,X,W:0.3,CMD:effect TE_TELEPORT,W:0.3,S,Q', '-port', '26014',

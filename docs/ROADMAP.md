@@ -388,7 +388,7 @@ Proposals from the work on Phase 18: the limits its items were finished with, wh
 **Features**
 - [x] **Skins of MD3 and IQM Models**:
   - The several skins of MD3 and IQM models, chosen by the entity's `skin`: `<model>_<n>.skin` files, or the further shaders of an MD3's surfaces.
-- [ ] **Model Tags**:
+- [x] **Model Tags**:
   - MD3 tags (a weapon in a hand, a head on a body): read them per frame and attach an entity to another one's tag (`setattachment`, DP_GFX_QUAKE3MODELTAGS).
 - [x] **Blob Shadows**:
   - A soft dark spot under monsters and items in the lightmap mode (`r_shadows`), which has no shadow maps: the decals' quad on the floor under the model.
