@@ -49,7 +49,7 @@ The web build needs FPC's main branch (wasm32-wasip1) and Pas2js; the `Web` work
 - **Tests assert on logs** rather than pixels where they can: log what a feature did (`WritelnLog`) and check that line.
 - **Paths**: keep them short (Windows path length).
 
-Pascal pitfalls met here: fields must come before methods in a class section; a parameter named `Name` clashes with an inherited member; a `{` inside a `{ }` comment ends compilation oddly; `for X in [Format(...), '...']` is not allowed; `IfThen` is ambiguous between `Math` and `StrUtils`; `TVector3` components are set through `.Data[I]`.
+Pascal pitfalls met here: fields must come before methods in a class section; a parameter named `Name` clashes with an inherited member; a `{` inside a `{ }` comment ends compilation oddly; `for X in [Format(...), '...']` is not allowed; `IfThen` is ambiguous between `Math` and `StrUtils`; `TVector3` components are set through `.Data[I]`; a routine with many vector or quaternion parameters takes them `constref` (FPC 3.2.2 internal error on macOS AArch64 otherwise).
 
 ## Finishing a change
 

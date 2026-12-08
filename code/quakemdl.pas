@@ -206,10 +206,11 @@ procedure SetSceneOpacity(const Scene: TCastleScene; const Opacity: Single;
 
 { An entity attached to a tag of another one's model (setattachment): its
   own place and rotation are relative to the tag, the tag's to the parent
-  model. All in CGE coordinates, rotations as axis and angle. }
-procedure ComposeAttachment(const ParentPos: TVector3; const ParentRot: TVector4; const TagOrigin: TVector3;
-  const TagRot: TQuaternion; const ChildPos: TVector3; const ChildRot: TVector4;
-  out Pos: TVector3; out Rot: TVector4);
+  model. All in CGE coordinates, rotations as axis and angle. By reference: FPC 3.2.2 for
+  AArch64 stops with an internal error on so many small records by value. }
+procedure ComposeAttachment(constref ParentPos: TVector3; constref ParentRot: TVector4;
+  constref TagOrigin: TVector3; constref TagRot: TQuaternion; constref ChildPos: TVector3;
+  constref ChildRot: TVector4; out Pos: TVector3; out Rot: TVector4);
 
 implementation
 
@@ -310,9 +311,9 @@ begin
   Result := True;
 end;
 
-procedure ComposeAttachment(const ParentPos: TVector3; const ParentRot: TVector4; const TagOrigin: TVector3;
-  const TagRot: TQuaternion; const ChildPos: TVector3; const ChildRot: TVector4;
-  out Pos: TVector3; out Rot: TVector4);
+procedure ComposeAttachment(constref ParentPos: TVector3; constref ParentRot: TVector4;
+  constref TagOrigin: TVector3; constref TagRot: TQuaternion; constref ChildPos: TVector3;
+  constref ChildRot: TVector4; out Pos: TVector3; out Rot: TVector4);
 var
   PQ, Q: TQuaternion;
 begin

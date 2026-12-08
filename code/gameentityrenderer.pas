@@ -219,9 +219,9 @@ end;
 function TEntityRenderer.Attach(var Child: TEntityVisual; const Parent: TEntityVisual;
   const ParentFrame, Tag: Integer): Boolean;
 var
-  TagOrigin, Pos: TVector3;
+  TagOrigin, Pos, HolderPos, OwnPos: TVector3;
   TagRot: TQuaternion;
-  Rot: TVector4;
+  Rot, HolderRot, OwnRot: TVector4;
 begin
   Result := False;
   if (Child.Transform = nil) or not Child.Transform.Exists then
@@ -235,8 +235,11 @@ begin
   TagRot := TQuaternion.ZeroRotation;
   if Parent.Mdl <> nil then
     Parent.Mdl.TagPlace(ParentFrame, Tag, TagOrigin, TagRot);
-  ComposeAttachment(Parent.Transform.Translation, Parent.Transform.Rotation, TagOrigin, TagRot,
-    Child.Transform.Translation, Child.Transform.Rotation, Pos, Rot);
+  HolderPos := Parent.Transform.Translation;
+  HolderRot := Parent.Transform.Rotation;
+  OwnPos := Child.Transform.Translation;
+  OwnRot := Child.Transform.Rotation;
+  ComposeAttachment(HolderPos, HolderRot, TagOrigin, TagRot, OwnPos, OwnRot, Pos, Rot);
   Child.Transform.Translation := Pos;
   Child.Transform.Rotation := Rot;
   Inc(Attached);
