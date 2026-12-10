@@ -35,7 +35,8 @@ implementation
 
 uses
   Math, CastleLog,
-  GameVideo, GameTranslate, QuakePalette, QuakeProgs, QuakeCaptions, QuakeModelLight, QuakeDecals, QuakeLight, QuakeBlobShadows;
+  GameVideo, GameTranslate, QuakePalette, QuakeProgs, QuakeCaptions, QuakeModelLight, QuakeDecals, QuakeLight, QuakeBlobShadows,
+  QuakeGeometry;
 
 function IsOn(const Args: String): Boolean;
 begin
@@ -146,8 +147,18 @@ begin
     Result := Result + Format(' (%d shadows under %d models)', [BlobShadows.Count, BlobShadows.Models]);
 end;
 
+function CmdClusters(const Cmd, Args: String): String;
+begin
+  if Args <> '' then
+    ClusterFacesWanted := Max(0, StrToIntDef(Args, 0));
+  if ClusterFacesWanted = 0 then
+    Result := Cmd + ' 0 (by the size of the map)'
+  else
+    Result := Format('%s %d', [Cmd, ClusterFacesWanted]);
+end;
+
 const
-  Commands: array[0..15] of TSettingsCommand = (
+  Commands: array[0..16] of TSettingsCommand = (
     (Names: 'fov'; Help: '  fov <degrees>  - Field of view at 4:3 (wider screens see more)'; Run: @CmdVideo),
     (Names: 'gamma'; Help: '  gamma <0.4..1.5> - Brightness, lower is brighter'; Run: @CmdVideo),
     (Names: 'cl_bob r_drawviewmodel';
@@ -181,7 +192,10 @@ const
      Help: '  r_coloreddlights <0|1> - Explosions, lightning and effects light the level in their color';
      Run: @CmdSwitch),
     (Names: 'r_shadows';
-     Help: '  r_shadows <0|1> - A soft shadow under monsters and items (lightmap lighting)'; Run: @CmdSwitch)
+     Help: '  r_shadows <0|1> - A soft shadow under monsters and items (lightmap lighting)'; Run: @CmdSwitch),
+    (Names: 'r_clusterfaces';
+     Help: '  r_clusterfaces <0|n> - Faces of a part of the level drawn as one (0: by its size; next level)';
+     Run: @CmdClusters)
   );
 
 function RunSettingsCommand(const Cmd, Args: String; out Reply: String): Boolean;

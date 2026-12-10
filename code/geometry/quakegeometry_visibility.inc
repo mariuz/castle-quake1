@@ -154,6 +154,7 @@ begin
   FAllVisible := AllVisible;
   FVisibleClusters := 0;
   FVisibleShapes := 0;
+  FVisibleFaces := 0;
   for Cluster in FClusters do
   begin
     V := AllVisible or (Length(Cluster.Leaves) = 0);
@@ -168,6 +169,7 @@ begin
     begin
       Inc(FVisibleClusters);
       Inc(FVisibleShapes, Cluster.Shapes.Count);
+      Inc(FVisibleFaces, Cluster.Faces);
     end;
     if V <> Cluster.Visible then
     begin

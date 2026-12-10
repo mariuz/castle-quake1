@@ -225,10 +225,11 @@ def pak_file(pak_path, name):
     return None
 
 
-def md3_bytes(surfaces, frames=2):
+def md3_bytes(surfaces, frames=2, tags=()):
     """A small MD3 model: each surface is (texture, [(x, y, z, s, t), ...],
     [(a, b, c), ...]); the frames after the first move the vertices up by
-    8 units each"""
+    8 units each. Each tag is (name, (x, y, z)): it rises with the frames
+    too, its axes those of the model."""
     def name(text, size):
         return text.encode('latin1').ljust(size, b'\0')[:size]
     body = b''
@@ -248,12 +249,15 @@ def md3_bytes(surfaces, frames=2):
                  triangles + shaders + st + xyz)
     frame_data = b''.join(struct.pack('<10f', -16, -16, -24, 16, 16, 32, 0, 0, 0, 40) + name('frame%d' % f, 16)
                           for f in range(frames))
+    tag_data = b''.join(name(tag, 64) + struct.pack('<12f', x, y, z + 8 * f, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+                        for f in range(frames) for tag, (x, y, z) in tags)
     ofs_frames = 108
-    ofs_surfaces = ofs_frames + len(frame_data)
+    ofs_tags = ofs_frames + len(frame_data)
+    ofs_surfaces = ofs_tags + len(tag_data)
     header = (b'IDP3' + struct.pack('<i', 15) + name('test', 64) +
-              struct.pack('<9i', 0, frames, 0, len(surfaces), 0, ofs_frames, ofs_surfaces, ofs_surfaces,
+              struct.pack('<9i', 0, frames, len(tags), len(surfaces), 0, ofs_frames, ofs_tags, ofs_surfaces,
                           ofs_surfaces + len(body)))
-    return header + frame_data + body
+    return header + frame_data + tag_data + body
 
 
 def iqm_bytes(meshes, lift=8.0):

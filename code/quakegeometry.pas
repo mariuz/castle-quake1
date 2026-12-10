@@ -133,6 +133,7 @@ type
   public
     Leaves: array of Integer; { none = always visible }
     Shapes: specialize TList<TShapeNode>;
+    Faces: Integer;
     Visible: Boolean;
     constructor Create;
     destructor Destroy; override;
@@ -260,7 +261,7 @@ type
     { The leaves of the third and later cameras of UpdateVisibilityAll }
     FOtherLeaves: array of Integer;
     FVisLiquidSeeThrough: Boolean;
-    FVisibleClusters, FVisibleShapes, FShapeCount: Integer;
+    FVisibleClusters, FVisibleShapes, FShapeCount, FVisibleFaces, FFaceCount, FClusterMaxFaces: Integer;
     FAllVisible: Boolean;
     FFullbrightFaces: Integer; { faces whose lightmap found no room, while building a model }
     FEntityCount, FVisibleEntities: Integer;
@@ -368,6 +369,10 @@ type
     { The second camera's leaf of UpdateVisibility2 (-2 without one) }
     property SecondLeaf: Integer read FSecondLeaf;
     property VisibleClusters: Integer read FVisibleClusters;
+    { The world's faces in the clusters drawn, and all of them }
+    property VisibleFaces: Integer read FVisibleFaces;
+    property FaceCount: Integer read FFaceCount;
+    property ClusterMaxFaces: Integer read FClusterMaxFaces;
     property VisibleShapes: Integer read FVisibleShapes;
     property ShapeCount: Integer read FShapeCount;
     { Entities checked by CullScene since the last UpdateVisibility, and drawn }
@@ -388,6 +393,12 @@ var
     dynamic lights only while the entity is drawn (False: every frame, as
     before 0.3.99; for the tests) }
   LightmapsOnlyInView: Boolean = True;
+  { The faces of a big BSP node join the cluster of the subtree below it
+    instead of a cluster of their own (for the maps built from now on) }
+  ClusterNodesJoin: Boolean = True;
+  { Faces of a BSP subtree grouped into one PVS cluster, for the maps
+    built from now on; 0: by the size of the map (ClusterFacesFor) }
+  ClusterFacesWanted: Integer = 0;
 
 const
   { Texture nodes given a new animation frame in one frame of the game }
@@ -403,12 +414,13 @@ const
 { Set the viewport's fog from the map's worldspawn "fog" key (WorldFog),
   or remove it when the map has none. The fog component belongs to the
   viewport and is reused by the next level. Density 0 turns it off. }
+{ The most faces of a cluster for a map of FaceCount faces: 256, and more
+  on a huge map, where the many small clusters in view cost more than
+  the faces a larger one draws out of view }
+function ClusterFacesFor(const FaceCount: Integer): Integer;
 procedure ApplyWorldFog(const Viewport: TCastleViewport; const Geometry: TQuakeGeometry);
 procedure SetViewportFog(const Viewport: TCastleViewport; const Density: Single; const Color: TVector3);
 
-const
-  { Faces of a BSP subtree grouped into one PVS cluster }
-  ClusterMaxFaces = 256;
 
 var
   { The skybox of the map being built (gfx/env/<name>), '' for the scrolling sky }
@@ -1052,6 +1064,16 @@ begin
   Viewport.Fog := Fog;
   WritelnLog('QuakeGeometry', 'Fog: density %.3f, color %s, visibility range %.0f',
     [Density, Color.ToString, Fog.VisibilityRange]);
+end;
+
+function ClusterFacesFor(const FaceCount: Integer): Integer;
+begin
+  if ClusterFacesWanted > 0 then
+    Exit(EnsureRange(ClusterFacesWanted, 16, 65536));
+  { 256 up to 32 768 faces (every map of the game), 1024 from 131 072.
+    At the start of ad_tears (171 508 faces) clusters of 1024 draw 3 611
+    shapes where those of 256 draw 7 462, and 3 % more faces. }
+  Result := EnsureRange(FaceCount div 128, 256, 1024);
 end;
 
 procedure ApplyWorldFog(const Viewport: TCastleViewport; const Geometry: TQuakeGeometry);

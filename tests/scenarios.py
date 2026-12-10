@@ -375,7 +375,7 @@ SCENARIOS = [
                        ('mlight', ['--autotest', 'e1m1', '{out}/mlight', '--demo',
                                    'W:1,CMD:r_modellight,X,W:0.4,CMD:r_modellight,CMD:r_modellight 0,W:0.5,'
                                    'CMD:r_modellight,P:-35,X,W:0.5,CMD:r_decals,S,CMD:r_decals 0,X,W:0.5,'
-                                   'CMD:r_decals,CMD:r_modellight 1,Y,' + 'CMD:r_decals 1,' + DOOR_SHOT + LIT_SPOT + 'Q'], 0),
+                                   'CMD:r_decals,CMD:r_modellight 1,Y,' + 'CMD:r_decals 1,' + DOOR_SHOT + LIT_SPOT + 'CMD:r_clusterfaces,Q'], 0),
                        ('mlqc', ['--autotest', 'qc:e1m1', '{out}/mlqc', '--demo',
                                  'W:1,CMD:r_modellight,P:-35,X,W:0.5,CMD:r_decals,S,Y,' + LIT_SPOT + 'Q'], 0),
                        # a door shot in QuakeC mode, in a run of its own:
@@ -399,7 +399,8 @@ SCENARIOS = [
     Scenario('fxmod', [('fx', ['-game', '{out}/fxmod', '--autotest', 'qc:e1m1', '{out}/fx', '--demo',
                                'W:1,X,W:0.2,S,W:0.6,CMD:effect TE_TELEPORT,W:0.2,S,CMD:r_coloreddlights,Q'], 0),
                        ('fxoff', ['-game', '{out}/fxmod', '--autotest', 'qc:e1m1', '{out}/fxoff', '--demo',
-                                  'W:0.5,CMD:r_effectinfo 0,W:0.5,X,W:0.2,S,Q'], 0),
+                                  'W:0.5,CMD:r_effectinfo 0,W:0.5,X,W:0.2,S,' +
+                                  'W:2,CMD:attach item_shells monster_army tag_weapon,W:1,Z,Q'], 0),
                        # the same in a network game: the host's own view
                        ('fxnet', ['-game', '{out}/fxmod', '--autotest', 'host:e1m1', '{out}/fxnet', '--demo',
                                   'W:4,X,W:0.3,CMD:effect TE_TELEPORT,W:0.3,S,Q', '-port', '26014',

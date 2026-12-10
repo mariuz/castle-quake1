@@ -334,13 +334,15 @@ def prepare_fxmod(out_dir):
                 'effect TE_TELEPORT\ncountabsolute 80\ntype alphastatic\ncolor 0x4080ff 0xffffff\n'
                 'size 2 4\nalpha 256 256 128\noriginjitter 16 16 28\nvelocityjitter 8 8 8\n')
     # The mod's soldier is an MD3 model (two surfaces, a texture each, one
-    # named without its extension) under the stock model's name
+    # named without its extension, a tag above it) under the stock model's
+    # name
     pyramid = [(-16, -16, -24, 0, 1), (16, -16, -24, 1, 1), (0, 16, -24, 0.5, 1), (0, 0, 32, 0.5, 0)]
     faces = [(0, 1, 2), (0, 1, 3), (1, 2, 3), (2, 0, 3)]
     os.makedirs(os.path.join(d, 'progs'), exist_ok=True)
     with open(os.path.join(d, 'progs', 'soldier.mdl'), 'wb') as f:
         f.write(md3_bytes([('textures/md3test/red.tga', pyramid, faces),
-                           ('textures/md3test/blue', [(x, y, z + 56, s, t) for x, y, z, s, t in pyramid], faces)]))
+                           ('textures/md3test/blue', [(x, y, z + 56, s, t) for x, y, z, s, t in pyramid], faces)],
+                          tags=[('tag_weapon', (20, 0, 40))]))
     tex = os.path.join(d, 'textures', 'md3test')
     os.makedirs(tex, exist_ok=True)
     # and its shotgun in the player's view an IQM: two meshes on a skeleton
@@ -388,6 +390,14 @@ def check_fxmod(logs):
     result.append(('Model "soldier": 2 skins from its .skin files' in on
                    and 'Loaded model "soldier": 2 frames, 2 skins' in on,
                    'the MD3 soldier has a second skin from its .skin file'))
+    # its tag, and a box of shells put on it by hand (what a mod's
+    # setattachment does)
+    result.append(('MD3 "soldier": 1 tags (tag_weapon)' in on, 'the MD3 soldier\'s tag is read'))
+    m = re.search(r'setattachment: edict (\d+) on tag "tag_weapon" \(1\) of edict (\d+)', off)
+    n = re.search(r'Attachments: (\d+) entities put on a tag of another one since the start', off)
+    result.append((m is not None and n is not None and int(n.group(1)) >= 5,
+                   'an entity attached to the soldier is drawn on its tag (%s)'
+                   % ('%s frames' % n.group(1) if n else 'no line')))
     md3 = re.search(r'MD3 "soldier": 2 surfaces joined \((\d+) vertices, (\d+) triangles, textures (\d+) x (\d+)\)', on)
     result.append((md3 is not None and md3.groups() == ('8', '8', '24', '8') and 'no texture' not in on,
                    'the mod\'s MD3 soldier loads with its two textures side by side (%s)'
@@ -434,6 +444,19 @@ def check_video(logs):
                    'the console sets the texture filter and the anisotropy'))
     result += common_checks(logs, 'wplay') + common_checks(logs, 'wqc')
     result += common_checks(logs, 'mlight') + common_checks(logs, 'mlqc') + common_checks(logs, 'mldemo') + common_checks(logs, 'mldoor')
+    # the world's clusters: the faces of a big BSP node join the cluster
+    # below it (146 clusters on E1M1 with a cluster for each such node)
+    split = re.search(r'World split into (\d+) PVS clusters, (\d+) shapes', logs['mlight'])
+    faces = re.search(r'World faces: (\d+) in clusters of at most (\d+)', logs['mlight'])
+    result.append((split is not None and faces is not None and 30 <= int(split.group(1)) <= 90
+                   and faces.group(2) == '256' and 'r_clusterfaces 0 (by the size of the map)' in logs['mlight'],
+                   'E1M1 is split into fewer clusters, of at most 256 faces (%s clusters, %s faces)'
+                   % (split.group(1) if split else '?', faces.group(1) if faces else '?')))
+    drawn = re.search(r'culling on, .* faces (\d+)/(\d+)', logs['mlight'])
+    result.append((drawn is not None and 0 < int(drawn.group(1)) < int(drawn.group(2))
+                   and faces is not None and drawn.group(2) == faces.group(1),
+                   'the culling counts name the faces of the clusters drawn (%s)'
+                   % ('%s of %s' % drawn.groups() if drawn else 'no line')))
     lit_re = r'r_modellight (\d) \((\d+) models lit, (\d+) by dynamic lights, mean ([\d.]+)\)'
     lit = re.findall(lit_re, logs['mlight'])
     result.append((len(lit) == 6 and int(lit[0][1]) >= 1 and 0.2 < float(lit[0][3]) < 0.95,

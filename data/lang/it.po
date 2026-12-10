@@ -1279,3 +1279,9 @@ msgstr "  r_coloreddlights <0|1> - Esplosioni, fulmini ed effetti illuminano il 
 
 msgid "  r_shadows <0|1> - A soft shadow under monsters and items (lightmap lighting)"
 msgstr "  r_shadows <0|1> - Un'ombra morbida sotto i mostri e gli oggetti (illuminazione a lightmap)"
+
+msgid "  attach <class> <class> [tag] - Put an entity on a tag of another one's model (QuakeC mode)"
+msgstr "  attach <class> <class> [tag] - Attacca un'entità a un tag del modello di un'altra (modalità QuakeC)"
+
+msgid "  r_clusterfaces <0|n> - Faces of a part of the level drawn as one (0: by its size; next level)"
+msgstr "  r_clusterfaces <0|n> - Facce di una parte del livello disegnata insieme (0: in base alla grandezza; prossimo livello)"

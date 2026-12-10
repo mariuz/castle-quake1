@@ -71,6 +71,11 @@ type
       textures of its other skins are drawn at these sizes }
     FPartWidths, FPartHeights: array of Integer;
     FSourcePath: String;
+    { MD3 tags: the names, and each frame's place of each tag (frame *
+      tag count + tag), in CGE coordinates }
+    FTagNames: TStringList;
+    FTagOrigins: array of TVector3;
+    FTagRotations: array of TQuaternion;
     FTriangles: array of TMdlTriangle;
     FTexCoords: array of TMdlTexCoord;
     FFrames: TMdlFrameList;
@@ -124,6 +129,13 @@ type
     { Find frame index by name prefix, e.g. "stand", "walk", "attack" }
     function FindFrame(const NamePrefix: String): Integer;
     function GetFrameCount: Integer; inline;
+
+    { MD3 tags (a hand to hold a weapon, a neck for a head) }
+    function TagCount: Integer;
+    { -1 when the model has no tag of this name }
+    function TagIndex(const TagName: String): Integer;
+    { Where tag Tag is in frame Frame, in the model's space (CGE) }
+    function TagPlace(const Frame, Tag: Integer; out Origin: TVector3; out Rotation: TQuaternion): Boolean;
 
     property ModelName: String read FModelName;
     { Where the model's file is in the paks, for its .skin files }
@@ -192,6 +204,14 @@ function QuakeAnglesRotation(const Angles: TVector3): TVector4;
 procedure SetSceneOpacity(const Scene: TCastleScene; const Opacity: Single;
   const OpaqueMode: TAlphaMode);
 
+{ An entity attached to a tag of another one's model (setattachment): its
+  own place and rotation are relative to the tag, the tag's to the parent
+  model. All in CGE coordinates, rotations as axis and angle. By reference: FPC 3.2.2 for
+  AArch64 stops with an internal error on so many small records by value. }
+procedure ComposeAttachment(constref ParentPos: TVector3; constref ParentRot: TVector4;
+  constref TagOrigin: TVector3; constref TagRot: TQuaternion; constref ChildPos: TVector3;
+  constref ChildRot: TVector4; out Pos: TVector3; out Rot: TVector4);
+
 implementation
 
 uses
@@ -248,6 +268,7 @@ begin
   inherited Create;
   FModelName := AModelName;
   FSkinImageIds := TStringList.Create;
+  FTagNames := TStringList.Create;
   FFrames := TMdlFrameList.Create(True);
   FIndices := TInt32List.Create;
   FBaseUVs := TVector2List.Create;
@@ -256,10 +277,50 @@ end;
 destructor TQuakeMdl.Destroy;
 begin
   FSkinImageIds.Free;
+  FTagNames.Free;
   FFrames.Free;
   FIndices.Free;
   FBaseUVs.Free;
   inherited Destroy;
+end;
+
+function TQuakeMdl.TagCount: Integer;
+begin
+  Result := FTagNames.Count;
+end;
+
+function TQuakeMdl.TagIndex(const TagName: String): Integer;
+begin
+  Result := FTagNames.IndexOf(LowerCase(TagName));
+end;
+
+function TQuakeMdl.TagPlace(const Frame, Tag: Integer; out Origin: TVector3; out Rotation: TQuaternion): Boolean;
+var
+  I: Integer;
+begin
+  Origin := TVector3.Zero;
+  Rotation := TQuaternion.ZeroRotation;
+  Result := False;
+  if (Tag < 0) or (Tag >= FTagNames.Count) then
+    Exit;
+  I := EnsureRange(Frame, 0, Max(0, FFrames.Count - 1)) * FTagNames.Count + Tag;
+  if I > High(FTagOrigins) then
+    Exit;
+  Origin := FTagOrigins[I];
+  Rotation := FTagRotations[I];
+  Result := True;
+end;
+
+procedure ComposeAttachment(constref ParentPos: TVector3; constref ParentRot: TVector4;
+  constref TagOrigin: TVector3; constref TagRot: TQuaternion; constref ChildPos: TVector3;
+  constref ChildRot: TVector4; out Pos: TVector3; out Rot: TVector4);
+var
+  PQ, Q: TQuaternion;
+begin
+  PQ := QuatFromAxisAngle(ParentRot, True);
+  Q := PQ * TagRot;
+  Pos := ParentPos + PQ.Rotate(TagOrigin) + Q.Rotate(ChildPos);
+  Rot := (Q * QuatFromAxisAngle(ChildRot, True)).ToAxisAngle;
 end;
 
 function TQuakeMdl.GetFrameCount: Integer;

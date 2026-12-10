@@ -742,9 +742,9 @@ begin
   if (FWorld = nil) or (FWorld.Geometry = nil) then
     Exit;
   G := FWorld.Geometry;
-  Result := Format('culling %s, leaf %d, clusters %d/%d, shapes %d/%d, entities %d/%d',
+  Result := Format('culling %s, leaf %d, clusters %d/%d, shapes %d/%d, entities %d/%d, faces %d/%d',
     [BoolToStr(WorldPvsCulling, 'on', 'off'), G.CameraLeaf, G.VisibleClusters, G.ClusterCount,
-     G.VisibleShapes, G.ShapeCount, G.VisibleEntities, G.EntityCount]);
+     G.VisibleShapes, G.ShapeCount, G.VisibleEntities, G.EntityCount, G.VisibleFaces, G.FaceCount]);
 end;
 
 procedure TViewPlay.ComparePvsRender;

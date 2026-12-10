@@ -380,7 +380,7 @@ Proposals from the work on Phase 18: the limits its items were finished with, wh
   - Every brush entity has its own lightmap shader (769 on `ad_tears`), and each got the lightstyle values and the dynamic lights every frame. Send them only to the ones that are drawn, and the dynamic lights only to the ones a light reaches.
 - [ ] **One Lightmap Atlas for the Brush Entities**:
   - Every brush entity has its own atlas page, textures and lightmap shader. Sharing them needs all brush entities in one scene (a node belongs to one scene): transform nodes instead of transforms, their own culling and picking, and animated textures kept out of it. Worth it only if drawing them shows up in a profile on real hardware.
-- [ ] **Fewer Shapes in View on Huge Maps**:
+- [x] **Fewer Shapes in View on Huge Maps**:
   - 8 500 shapes are drawn at the start of `ad_tears` (2 870 clusters, three shapes each). Merge the batches of small neighbouring clusters, or draw far clusters as one shape per texture.
 - [x] **The Model of an Entity Looked Up Once**:
   - The entity renderer asks the model manager for each entity's model by name every frame (a lower-cased path, the pak's variant). Keep the model with the visual and ask again only when the name changes.
@@ -388,7 +388,7 @@ Proposals from the work on Phase 18: the limits its items were finished with, wh
 **Features**
 - [x] **Skins of MD3 and IQM Models**:
   - The several skins of MD3 and IQM models, chosen by the entity's `skin`: `<model>_<n>.skin` files, or the further shaders of an MD3's surfaces.
-- [ ] **Model Tags**:
+- [x] **Model Tags**:
   - MD3 tags (a weapon in a hand, a head on a body): read them per frame and attach an entity to another one's tag (`setattachment`, DP_GFX_QUAKE3MODELTAGS).
 - [x] **Blob Shadows**:
   - A soft dark spot under monsters and items in the lightmap mode (`r_shadows`), which has no shadow maps: the decals' quad on the floor under the model.

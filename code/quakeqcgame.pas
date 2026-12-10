@@ -352,6 +352,9 @@ type
     { Edicts in use (the bots look through them for items) }
     function EdictCount: Integer;
     function EntityClassName(const E: Integer): String;
+    { The console's attach: the first entity of class ChildClass goes on
+      tag TagName of the first one of HolderClass, at the tag itself }
+    function AttachByClass(const ChildClass, HolderClass, TagName: String; out E, Holder, Tag: Integer): Boolean;
     function EntityOrigin(const E: Integer): TVector3;
     function EntityAngles(const E: Integer): TVector3;
     function EntityFrame(const E: Integer): Integer;
@@ -2565,6 +2568,34 @@ begin
   if not FProgs.Loaded or (E < 1) or (E >= FProgs.NumEdicts) or FProgs.EdictFree(E) then
     Exit('');
   Result := FProgs.FieldString(E, FFClassName);
+end;
+
+function TQuakeQcGame.AttachByClass(const ChildClass, HolderClass, TagName: String;
+  out E, Holder, Tag: Integer): Boolean;
+var
+  I, K: Integer;
+begin
+  E := 0;
+  Holder := 0;
+  Tag := 0;
+  for I := 2 to FProgs.NumEdicts - 1 do
+    if EntityVisible(I) then
+    begin
+      if (Holder = 0) and SameText(EntityClassName(I), HolderClass) then
+        Holder := I
+      else
+      if (E = 0) and SameText(EntityClassName(I), ChildClass) then
+        E := I;
+    end;
+  Result := (E > 0) and (Holder > 0);
+  if not Result then
+    Exit;
+  Tag := FProgs.SetAttachment(E, Holder, TagName);
+  for K := 0 to 2 do
+  begin
+    FProgs.Field(E, FFOrigin + K)^.F := 0;
+    FProgs.Field(E, FFAngles + K)^.F := 0;
+  end;
 end;
 
 function TQuakeQcGame.EntityVisible(const E: Integer): Boolean;

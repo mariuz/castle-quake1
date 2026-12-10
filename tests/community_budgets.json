@@ -1,29 +1,32 @@
 {
   "tofaz": {"qc_edicts": 526, "spots": [
-    {"spot": "104;72;-40", "leaf": 10115, "clusters": 98, "shapes": 470, "entities": 113, "ms_average": 45.94, "ms_longest": 49.27},
-    {"spot": "-632;160;-2392", "leaf": 1329, "clusters": 191, "shapes": 692, "entities": 156, "ms_average": 121.93, "ms_longest": 329.31},
-    {"spot": "1368;-56;-1232", "leaf": 696, "clusters": 324, "shapes": 1215, "entities": 156, "ms_average": 68.65, "ms_longest": 84.86},
-    {"spot": "-422;32;1394", "leaf": 13214, "clusters": 121, "shapes": 601, "entities": 147, "ms_average": 26.84, "ms_longest": 36.67}
+    {"spot": "104;72;-40", "leaf": 10115, "clusters": 41, "shapes": 402, "entities": 113, "ms_average": 48.05, "ms_longest": 56.57},
+    {"spot": "-632;160;-2392", "leaf": 1329, "clusters": 84, "shapes": 578, "entities": 158, "ms_average": 47.58, "ms_longest": 65.89},
+    {"spot": "1368;-56;-1232", "leaf": 696, "clusters": 145, "shapes": 1033, "entities": 157, "ms_average": 63.55, "ms_longest": 69.17},
+    {"spot": "-422;32;1394", "leaf": 13214, "clusters": 48, "shapes": 499, "entities": 147, "ms_average": 25.47, "ms_longest": 30.4}
   ]},
-  "digs08": {"qc_edicts": 599, "spots": [
-    {"spot": "707.924;80;1791.22", "leaf": 2812, "clusters": 170, "shapes": 702, "entities": 181, "ms_average": 71.61, "ms_longest": 110.48},
-    {"spot": "-2640;0;984", "leaf": 8202, "clusters": 120, "shapes": 558, "entities": 188, "ms_average": 29.0, "ms_longest": 65.88},
-    {"spot": "128;136;-1280", "leaf": 879, "clusters": 28, "shapes": 127, "entities": 157, "ms_average": 40.98, "ms_longest": 93.68},
-    {"spot": "-744;-2232;2800", "leaf": 8160, "clusters": 24, "shapes": 130, "entities": 156, "ms_average": 39.01, "ms_longest": 79.05}
+  "digs08": {"qc_edicts": 745, "spots": [
+    {"spot": "707.924;80;1791.22", "leaf": 2812, "clusters": 90, "shapes": 621, "entities": 181, "ms_average": 46.18, "ms_longest": 62.6},
+    {"spot": "-2640;0;984", "leaf": 8202, "clusters": 62, "shapes": 482, "entities": 188, "ms_average": 23.81, "ms_longest": 30.87},
+    {"spot": "128;136;-1280", "leaf": 879, "clusters": 12, "shapes": 98, "entities": 155, "ms_average": 29.77, "ms_longest": 35.14},
+    {"spot": "-744;-2232;2800", "leaf": 8160, "clusters": 10, "shapes": 101, "entities": 155, "ms_average": 29.52, "ms_longest": 34.89}
   ]},
   "grim": {"qc_edicts": 572, "spots": [
-    {"spot": "672;-64;2848", "leaf": 4981, "clusters": 21, "shapes": 40, "entities": 30, "ms_average": 30.53, "ms_longest": 67.36},
-    {"spot": "744;104;-2152", "leaf": 996, "clusters": 117, "shapes": 350, "entities": 57, "ms_average": 34.9, "ms_longest": 73.97},
-    {"spot": "-432;392;296", "leaf": 2597, "clusters": 22, "shapes": 103, "entities": 36, "ms_average": 25.54, "ms_longest": 57.46},
-    {"spot": "1496;680;-88", "leaf": 1529, "clusters": 59, "shapes": 179, "entities": 65, "ms_average": 59.7, "ms_longest": 98.53}
+    {"spot": "672;-64;2848", "leaf": 4981, "clusters": 8, "shapes": 35, "entities": 30, "ms_average": 23.89, "ms_longest": 27.97},
+    {"spot": "744;104;-2152", "leaf": 996, "clusters": 51, "shapes": 315, "entities": 57, "ms_average": 31.67, "ms_longest": 40.16},
+    {"spot": "-432;392;296", "leaf": 2597, "clusters": 10, "shapes": 104, "entities": 36, "ms_average": 20.13, "ms_longest": 25.01},
+    {"spot": "1496;680;-88", "leaf": 1529, "clusters": 28, "shapes": 166, "entities": 64, "ms_average": 43.09, "ms_longest": 57.34}
   ]},
   "ad_sepulcher": {"qc_edicts": 4091, "spots": [
-    {"spot": "-2560;32;-2464", "leaf": 30710, "clusters": 323, "shapes": 1681, "entities": 400, "ms_average": 130.88, "ms_longest": 136.1},
-    {"spot": "2816;-568;2272", "leaf": 15332, "clusters": 99, "shapes": 535, "entities": 86, "ms_average": 78.15, "ms_longest": 89.05},
-    {"spot": "-1512;388;2920", "leaf": 49862, "clusters": 53, "shapes": 348, "entities": 71, "ms_average": 82.94, "ms_longest": 101.51},
-    {"spot": "1120;72;-1512", "leaf": 8546, "clusters": 22, "shapes": 147, "entities": 41, "ms_average": 92.4, "ms_longest": 99.03}
+    {"spot": "-2560;32;-2464", "leaf": 30710, "clusters": 50, "shapes": 1018, "entities": 400, "ms_average": 113.36, "ms_longest": 126.34},
+    {"spot": "2816;-568;2272", "leaf": 15332, "clusters": 15, "shapes": 397, "entities": 86, "ms_average": 57.45, "ms_longest": 66.9},
+    {"spot": "-1512;388;2920", "leaf": 49862, "clusters": 14, "shapes": 366, "entities": 70, "ms_average": 57.5, "ms_longest": 62.24},
+    {"spot": "1120;72;-1512", "leaf": 8546, "clusters": 7, "shapes": 161, "entities": 41, "ms_average": 68.77, "ms_longest": 82.65}
   ]},
-  "ad_tears": {"qc_edicts": 3494, "spots": [
-    {"spot": "672;-472;256", "leaf": 41385, "clusters": 2870, "shapes": 8572, "entities": 482, "ms_average": 350.33, "ms_longest": 365.43}
+  "ad_tears": {"qc_edicts": 3495, "spots": [
+    {"spot": "672;-472;256", "leaf": 41460, "clusters": 388, "shapes": 3623, "entities": 478, "ms_average": 258.77, "ms_longest": 315.4},
+    {"spot": "232;3160;-3112", "leaf": 41460, "clusters": 388, "shapes": 3623, "entities": 479, "ms_average": 251.84, "ms_longest": 291.53},
+    {"spot": "-2757;152;93", "leaf": 41460, "clusters": 388, "shapes": 3623, "entities": 480, "ms_average": 226.53, "ms_longest": 270.22},
+    {"spot": "-104;2568;1304", "leaf": 12818, "clusters": 146, "shapes": 984, "entities": 72, "ms_average": 54.45, "ms_longest": 64.63}
   ]}
 }
