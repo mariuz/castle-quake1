@@ -6,7 +6,7 @@
 const
   { The extensions checkextension says yes to: each one's builtins are
     here (or, like the fog and turning brush entities, done elsewhere) }
-  SupportedExtensions: array[0..33] of String = (
+  SupportedExtensions: array[0..34] of String = (
     'FTE_ENT_SKIN_CONTENTS',
     'DP_SV_POINTPARTICLES', 'FTE_SV_POINTPARTICLES', 'DP_TE_PARTICLERAIN', 'DP_TE_PARTICLESNOW',
     'DP_QC_ASINACOSATANATAN2TAN', 'DP_QC_COPYENTITY', 'DP_QC_CVAR_STRING', 'DP_QC_EDICT_NUM',
@@ -15,10 +15,10 @@ const
     'DP_QC_STRING_CASE_FUNCTIONS', 'DP_QC_STRREPLACE', 'DP_QC_TOKENIZEBYSEPARATOR', 'DP_QC_TRACEBOX',
     'DP_QC_VECTORVECTORS', 'DP_REGISTERCVAR', 'DP_GFX_FOG', 'DP_SV_ROTATINGBMODEL', 'DP_QC_LOG',
     'FRIK_FILE', 'FTE_STRINGS', 'KRIMZON_SV_PARSECLIENTCOMMAND', 'FTE_QC_CHECKPVS', 'DP_QC_NUM_FOR_EDICT',
-    'DP_GFX_QUAKE3MODELTAGS');
+    'DP_GFX_QUAKE3MODELTAGS', 'DP_QC_GETTAGINFO');
 
   { name -> number, for builtins declared #0 and for builtin_find }
-  ExtBuiltinNames: array[0..81] of record Name: String; Num: Integer; end = (
+  ExtBuiltinNames: array[0..82] of record Name: String; Num: Integer; end = (
     (Name: 'sin'; Num: 60), (Name: 'cos'; Num: 61), (Name: 'sqrt'; Num: 62), (Name: 'etos'; Num: 65),
     (Name: 'stof'; Num: 81), (Name: 'tracebox'; Num: 90), (Name: 'randomvec'; Num: 91),
     (Name: 'registercvar'; Num: 93), (Name: 'min'; Num: 94), (Name: 'max'; Num: 95),
@@ -35,7 +35,8 @@ const
     (Name: 'checkpvs'; Num: 240), (Name: 'addstat'; Num: 232),
     (Name: 'particleeffectnum'; Num: 335), (Name: 'trailparticles'; Num: 336), (Name: 'pointparticles'; Num: 337),
     (Name: 'te_particlerain'; Num: 409), (Name: 'te_particlesnow'; Num: 410), (Name: 'copyentity'; Num: 400),
-    (Name: 'setattachment'; Num: 443), (Name: 'gettagindex'; Num: 451), (Name: 'findchain'; Num: 402),
+    (Name: 'setattachment'; Num: 443), (Name: 'gettagindex'; Num: 451), (Name: 'gettaginfo'; Num: 452),
+    (Name: 'findchain'; Num: 402),
     (Name: 'findchainfloat'; Num: 403), (Name: 'findchainentity'; Num: 403),
     (Name: 'vectorvectors'; Num: 432), (Name: 'clientcommand'; Num: 440), (Name: 'tokenize'; Num: 441),
     (Name: 'argv'; Num: 442), (Name: 'cvar_string'; Num: 448), (Name: 'findflags'; Num: 449),
@@ -140,6 +141,7 @@ begin
   FBuiltins[400] := @PF_copyentity;
   FBuiltins[443] := @PF_setattachment;
   FBuiltins[451] := @PF_gettagindex;
+  FBuiltins[452] := @PF_gettaginfo;
   FBuiltins[402] := @PF_findchain;
   FBuiltins[403] := @PF_findchainfloat;
   FBuiltins[432] := @PF_vectorvectors;
@@ -528,24 +530,103 @@ begin
   FHost.SetOrigin(Self, Dst, FieldVector(Dst, FFOrigin));
 end;
 
-{ The tag of E's model by name, from 1; 0 when the model has none (a brush
-  model, a sprite, an Alias model) }
-function TQuakeProgs.ModelTagIndex(const E: Integer; const TagName: String): Integer;
+{ The model of E with its tags; nil for a brush model, a sprite, a model
+  that is not in the paks }
+function TQuakeProgs.EdictMdl(const E: Integer): TObject;
 var
   ModelName, Ext: String;
-  Mdl: TQuakeMdl;
 begin
-  Result := 0;
-  if (E <= 0) or (E >= MaxEdicts) or EdictFree(E) or (TagName = '') or (MdlManager = nil) then
+  Result := nil;
+  if (E <= 0) or (E >= MaxEdicts) or EdictFree(E) or (MdlManager = nil) then
     Exit;
   ModelName := FieldString(E, FFModel);
   Ext := LowerCase(ExtractFileExt(ModelName));
   if (ModelName = '') or (ModelName[1] = '*') or (Ext = '.spr') or (Ext = '.bsp') or
      not Pak.FileExists(LowerCase(ModelName)) then
     Exit;
-  Mdl := MdlManager.GetModel(ModelName);
+  Result := MdlManager.GetModel(ModelName);
+end;
+
+{ The tag of E's model by name, from 1; 0 when the model has none (a brush
+  model, a sprite, an Alias model) }
+function TQuakeProgs.ModelTagIndex(const E: Integer; const TagName: String): Integer;
+var
+  Mdl: TQuakeMdl;
+begin
+  Result := 0;
+  if TagName = '' then
+    Exit;
+  Mdl := TQuakeMdl(EdictMdl(E));
   if Mdl <> nil then
     Result := Mdl.TagIndex(TagName) + 1;
+end;
+
+procedure TQuakeProgs.TagWorld(const E, Tag: Integer; out Origin, Forward, Left, Up: TVector3; const Depth: Integer);
+var
+  Mdl: TQuakeMdl;
+  Angles, O, F, L, U, TO_, TF, TL, TU, HO, HF, HL, HU: TVector3;
+  SP, CP, SY, CY, SR, CR: Single;
+  Holder, HolderTag: Integer;
+
+  function Turn(const V: TVector3): TVector3;
+  begin
+    Result := F * V.X + L * V.Y + U * V.Z;
+  end;
+
+begin
+  Origin := TVector3.Zero;
+  Forward := Vector3(1, 0, 0);
+  Left := Vector3(0, 1, 0);
+  Up := Vector3(0, 0, 1);
+  if (E <= 0) or (E >= MaxEdicts) or EdictFree(E) then
+    Exit;
+  Mdl := TQuakeMdl(EdictMdl(E));
+  O := FieldVector(E, FFOrigin);
+  Angles := FieldVector(E, FFAngles);
+  { A model's pitch turns the other way (R_RotateForEntity) }
+  if Mdl <> nil then
+    Angles.X := -Angles.X;
+  SinCos(DegToRad(Angles.X), SP, CP);
+  SinCos(DegToRad(Angles.Y), SY, CY);
+  SinCos(DegToRad(Angles.Z), SR, CR);
+  F := Vector3(CP * CY, CP * SY, -SP);
+  L := -Vector3(-SR * SP * CY + CR * SY, -SR * SP * SY - CR * CY, -SR * CP);
+  U := Vector3(CR * SP * CY + SR * SY, CR * SP * SY - SR * CY, CR * CP);
+  TO_ := TVector3.Zero;
+  TF := Vector3(1, 0, 0);
+  TL := Vector3(0, 1, 0);
+  TU := Vector3(0, 0, 1);
+  if (Mdl <> nil) and (Tag > 0) then
+    Mdl.TagAxes(Round(Field(E, FFFrame)^.F), Tag - 1, TO_, TF, TL, TU);
+  Origin := O + Turn(TO_);
+  Forward := Turn(TF);
+  Left := Turn(TL);
+  Up := Turn(TU);
+  { E's origin and angles are relative to the tag it hangs on }
+  if (Depth < 4) and Attachment(E, Holder, HolderTag) then
+  begin
+    TagWorld(Holder, HolderTag + 1, HO, HF, HL, HU, Depth + 1);
+    F := HF;
+    L := HL;
+    U := HU;
+    Origin := HO + Turn(Origin);
+    Forward := Turn(Forward);
+    Left := Turn(Left);
+    Up := Turn(Up);
+  end;
+end;
+
+{ vector gettaginfo(entity e, float tagindex) (DP_QC_GETTAGINFO): the
+  tag's place in the world; v_forward, v_right and v_up are its axes }
+procedure TQuakeProgs.PF_gettaginfo;
+var
+  Origin, Forward, Left, Up: TVector3;
+begin
+  TagWorld(ParmEntity(0), Round(Global(OFS_PARM0 + 3)^.F), Origin, Forward, Left, Up);
+  SetGlobalVector(FGVForward, Forward);
+  SetGlobalVector(FGVRight, -Left);
+  SetGlobalVector(FGVUp, Up);
+  SetGlobalVector(OFS_RETURN, Origin);
 end;
 
 { void setattachment(entity e, entity tagentity, string tagname)

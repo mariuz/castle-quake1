@@ -398,6 +398,7 @@ def check_fxmod(logs):
     result.append((m is not None and n is not None and int(n.group(1)) >= 5,
                    'an entity attached to the soldier is drawn on its tag (%s)'
                    % ('%s frames' % n.group(1) if n else 'no line')))
+    result.append(('IQM "v_shot": 2 joints as tags (root,top)' in on, 'the IQM shotgun\'s joints are its tags'))
     saved = re.search(r'Saved attachments: (\d+):(\d+):1', off)
     result.append((saved is not None and m is not None and saved.groups() == m.groups()
                    and 'Restored 1 attachments' in off,

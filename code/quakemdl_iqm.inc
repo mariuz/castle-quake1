@@ -151,6 +151,25 @@ const
 var
   OfsText, NumText: Integer;
 
+  { Joint J of frame F as a tag: its place and where it turns the axes }
+  procedure JointTag(const F, J, Joints: Integer; const A: TAffine);
+  var
+    Idx: Integer;
+    Fwd, Lft, Up: TVector3;
+  begin
+    Idx := F * Joints + J;
+    if Idx > High(FTagOrigins) then
+      Exit;
+    FTagOrigins[Idx] := QuakeToCge(Vector3(A.M[0, 3], A.M[1, 3], A.M[2, 3]));
+    Fwd := Vector3(A.M[0, 0], A.M[1, 0], A.M[2, 0]);
+    Lft := Vector3(A.M[0, 1], A.M[1, 1], A.M[2, 1]);
+    Up := Vector3(A.M[0, 2], A.M[1, 2], A.M[2, 2]);
+    if (Fwd.LengthSqr < 1e-12) or (Lft.LengthSqr < 1e-12) or (Up.LengthSqr < 1e-12) then
+      FTagRotations[Idx] := TQuaternion.ZeroRotation
+    else
+      FTagRotations[Idx] := TagAxesRotation(Fwd, Lft, Up);
+  end;
+
   function Text(const Index: Integer): String;
   var
     I: Integer;
@@ -280,8 +299,24 @@ begin
   for I := 0 to NumTris * 3 - 1 do
     FIndices.Add(EnsureRange(U32(OfsTris + I * 4), 0, NumVerts - 1));
 
+  { The joints are the model's tags (setattachment on a bone) }
+  for J := 0 to NumJoints - 1 do
+    FTagNames.Add(LowerCase(Text(U32(OfsJoints + J * 48))));
+  SetLength(FTagOrigins, Max(1, NumFrames) * NumJoints);
+  SetLength(FTagRotations, Max(1, NumFrames) * NumJoints);
   if NumFrames = 0 then
   begin
+    SetLength(BaseWorld, NumJoints);
+    for J := 0 to NumJoints - 1 do
+    begin
+      Ofs := OfsJoints + J * 48;
+      Parent := U32(Ofs + 4);
+      BaseWorld[J] := AffineFromPose(Vec3(Ofs + 8),
+        Vector4(F32(Ofs + 20), F32(Ofs + 24), F32(Ofs + 28), F32(Ofs + 32)), Vec3(Ofs + 36));
+      if (Parent >= 0) and (Parent < J) then
+        BaseWorld[J] := AffineMul(BaseWorld[Parent], BaseWorld[J]);
+      JointTag(0, J, NumJoints, BaseWorld[J]);
+    end;
     { No animation: the model as it was made }
     Frame := TMdlFrame.Create;
     Frame.Name := 'base';
@@ -348,6 +383,7 @@ begin
         if (Parent >= 0) and (Parent < J) then
           Pose[J] := AffineMul(Pose[Parent], Pose[J]);
         Skin[J] := AffineMul(Pose[J], InvBase[J]);
+        JointTag(F, J, NumJoints, Pose[J]);
       end;
       Frame := TMdlFrame.Create;
       Frame.Name := FrameNames[F];
@@ -376,6 +412,8 @@ begin
       FFrames.Add(Frame);
     end;
   end;
+  if FTagNames.Count > 0 then
+    WritelnLog('QuakeMdl', 'IQM "%s": %d joints as tags (%s)', [FModelName, FTagNames.Count, FTagNames.CommaText]);
   WritelnLog('QuakeMdl', 'IQM "%s": %d meshes joined (%d vertices, %d triangles, %d joints, %d frames, textures %d x %d)',
     [FModelName, NumMeshes, NumVerts, NumTris, NumJoints, FFrames.Count, W, H]);
   if Missing <> '' then

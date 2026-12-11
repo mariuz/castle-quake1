@@ -136,6 +136,9 @@ type
     function TagIndex(const TagName: String): Integer;
     { Where tag Tag is in frame Frame, in the model's space (CGE) }
     function TagPlace(const Frame, Tag: Integer; out Origin: TVector3; out Rotation: TQuaternion): Boolean;
+    { The same in Quake's coordinates, as the tag's origin and its
+      forward, left and up axes (for the progs' gettaginfo) }
+    function TagAxes(const Frame, Tag: Integer; out Origin, Forward, Left, Up: TVector3): Boolean;
 
     property ModelName: String read FModelName;
     { Where the model's file is in the paks, for its .skin files }
@@ -211,6 +214,9 @@ procedure SetSceneOpacity(const Scene: TCastleScene; const Opacity: Single;
 procedure ComposeAttachment(constref ParentPos: TVector3; constref ParentRot: TVector4;
   constref TagOrigin: TVector3; constref TagRot: TQuaternion; constref ChildPos: TVector3;
   constref ChildRot: TVector4; out Pos: TVector3; out Rot: TVector4);
+{ A tag's rotation in CGE coordinates from where it turns Quake's X
+  (forward), Y (left) and Z (up), given in Quake's coordinates }
+function TagAxesRotation(constref Forward, Left, Up: TVector3): TQuaternion;
 
 implementation
 
@@ -321,6 +327,34 @@ begin
   Q := PQ * TagRot;
   Pos := ParentPos + PQ.Rotate(TagOrigin) + Q.Rotate(ChildPos);
   Rot := (Q * QuatFromAxisAngle(ChildRot, True)).ToAxisAngle;
+end;
+
+function TQuakeMdl.TagAxes(const Frame, Tag: Integer; out Origin, Forward, Left, Up: TVector3): Boolean;
+var
+  O, V: TVector3;
+  Q: TQuaternion;
+begin
+  Result := TagPlace(Frame, Tag, O, Q);
+  { CGE (x, y, z) is Quake (x, -z, y) }
+  Origin := Vector3(O.X, -O.Z, O.Y);
+  V := Q.Rotate(Vector3(1, 0, 0));
+  Forward := Vector3(V.X, -V.Z, V.Y);
+  V := Q.Rotate(Vector3(0, 0, -1));
+  Left := Vector3(V.X, -V.Z, V.Y);
+  V := Q.Rotate(Vector3(0, 1, 0));
+  Up := Vector3(V.X, -V.Z, V.Y);
+end;
+
+function TagAxesRotation(constref Forward, Left, Up: TVector3): TQuaternion;
+var
+  M: TMatrix3;
+begin
+  { As a matrix of CGE's axes: X stays, CGE's Y is Quake's Z, CGE's Z is
+    Quake's -Y }
+  M.Columns[0] := QuakeToCge(Forward).Normalize;
+  M.Columns[1] := QuakeToCge(Up).Normalize;
+  M.Columns[2] := -QuakeToCge(Left).Normalize;
+  Result := QuatFromRotationMatrix(M);
 end;
 
 function TQuakeMdl.GetFrameCount: Integer;

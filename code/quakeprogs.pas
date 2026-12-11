@@ -385,6 +385,8 @@ type
     procedure PF_copyentity;
     procedure PF_setattachment;
     procedure PF_gettagindex;
+    procedure PF_gettaginfo;
+    function EdictMdl(const E: Integer): TObject;
     function ModelTagIndex(const E: Integer; const TagName: String): Integer;
     procedure PF_tracebox;
     procedure PF_checkpvs;
@@ -483,6 +485,10 @@ type
     { setattachment: draw E on tag TagName of Holder's model (the world
       lets it go); the tag's number from 1, 0 when the model has none }
     function SetAttachment(const E, Holder: Integer; const TagName: String): Integer;
+    { Where tag Tag (from 1; 0: the entity itself) of E's model is in the
+      world, with its axes, in Quake's coordinates: E's origin, angles and
+      frame, and the tag E hangs on itself (gettaginfo) }
+    procedure TagWorld(const E, Tag: Integer; out Origin, Forward, Left, Up: TVector3; const Depth: Integer = 0);
     property NumEdicts: Integer read FNumEdicts;
     function ParmString(const N: Integer): String;
     { Run builtin Num with ArgC arguments already in the parm globals

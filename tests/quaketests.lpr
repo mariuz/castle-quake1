@@ -229,6 +229,7 @@ var
   E, F, Holder, Tag: Integer;
   Sent: TQuakeAttachSent;
   Changes: TQuakeAttachChanges;
+  WOrg, WFwd, WLeft, WUp: TVector3;
 
   procedure SetS(const N: Integer; const S: String);
   begin
@@ -398,6 +399,25 @@ begin
     CheckEquals(1, Progs.RestoreAttachments(Format('%d:%d:2 junk 5:5:0 0:3:1', [E, F])),
       'the text restores the attachments it can read');
     Check(Progs.Attachment(E, Holder, Tag) and (Holder = F) and (Tag = 1), 'with the holder and the tag');
+    { gettaginfo (DP_QC_GETTAGINFO): the holder at (100, 0, 0) looks along
+      Quake's Y; the entity 10 ahead of it (relative) is at (100, 10, 0) }
+    SetS(0, 'DP_QC_GETTAGINFO');
+    Check(Progs.CallBuiltin(99, 1) and (RetF = 1), 'checkextension DP_QC_GETTAGINFO');
+    Progs.Field(F, Progs.FOrigin)^.F := 100;
+    Progs.Field(F, Progs.FAngles + 1)^.F := 90;
+    Progs.Field(E, Progs.FOrigin)^.F := 10;
+    Progs.Global(OFS_PARM0)^.I := F;
+    SetF(1, 0);
+    Check(Progs.CallBuiltin(452, 2), 'gettaginfo is builtin 452');
+    CheckVector(Vector3(100, 0, 0), Progs.GlobalVector(OFS_RETURN), 0.01, 'tag 0 is the entity''s origin');
+    Progs.TagWorld(F, 0, WOrg, WFwd, WLeft, WUp);
+    CheckVector(Vector3(0, 1, 0), WFwd, 0.01, 'its forward axis follows its angles');
+    CheckVector(Vector3(-1, 0, 0), WLeft, 0.01, 'and its left axis');
+    Progs.Global(OFS_PARM0)^.I := E;
+    SetF(1, 0);
+    Progs.CallBuiltin(452, 2);
+    CheckVector(Vector3(100, 10, 0), Progs.GlobalVector(OFS_RETURN), 0.01,
+      'an attached entity is where its holder puts it');
     { What a demo or the clients are told: the changes since the last time }
     SetLength(Sent, 0);
     Changes := Progs.AttachmentChanges(Sent);
@@ -1000,6 +1020,9 @@ end;
 
 procedure TestIqm;
 var
+  TagOrigin, AxF, AxL, AxU: TVector3;
+  TagRot: TQuaternion;
+  TagNum: Integer;
   S: TMemoryStream;
   Mdl: TQuakeMdl;
   Hdr: array[0..26] of LongInt;
@@ -1131,6 +1154,21 @@ begin
     { Half held by each joint: half the lift (it is on the turn's axis) }
     CheckVector(Vector3(0, 12, 0), Mdl.Frames[1].Coords[2], 0.05, 'a vertex of two joints goes half way');
     CheckVector(Vector3(1, 1, -1), Mdl.Frames[1].Coords[3], 0.01, 'a vertex no joint holds stays as made');
+    { The joints are the model's tags, placed for every frame }
+    CheckEquals(2, Mdl.TagCount, 'the joints are tags');
+    TagNum := Mdl.TagCount - 1;
+    Check(Mdl.TagPlace(0, TagNum, TagOrigin, TagRot), 'the top joint has a place');
+    CheckVector(Vector3(0, 16, 0), TagOrigin, 0.01, 'where the joint is in the first frame');
+    CheckVector(Vector3(5, 0, 0), TagRot.Rotate(Vector3(5, 0, 0)), 0.01, 'not turned there');
+    Mdl.TagPlace(1, TagNum, TagOrigin, TagRot);
+    CheckVector(Vector3(0, 24, 0), TagOrigin, 0.05, 'lifted in the second');
+    CheckVector(Vector3(0, 0, -5), TagRot.Rotate(Vector3(5, 0, 0)), 0.05, 'and turned a quarter to the left');
+    { The same in Quake's coordinates, for gettaginfo }
+    Mdl.TagAxes(1, TagNum, TagOrigin, AxF, AxL, AxU);
+    CheckVector(Vector3(0, 0, 24), TagOrigin, 0.05, 'the joint in Quake''s coordinates');
+    CheckVector(Vector3(0, 1, 0), AxF, 0.01, 'its forward axis');
+    CheckVector(Vector3(-1, 0, 0), AxL, 0.01, 'its left axis');
+    CheckVector(Vector3(0, 0, 1), AxU, 0.01, 'its up axis');
     { Cut short: refused without reading past the end }
     S.Size := OfsJoints + 10;
     S.Position := 0;

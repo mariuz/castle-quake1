@@ -288,7 +288,6 @@ var
   Names, PartNames: array of String;
   MaxShaders, NumTags, OfsTags: Integer;
   Axis: array[0..2] of TVector3;
-  TagMatrix: TMatrix3;
   Parts: TSkinParts;
   Missing: String;
 begin
@@ -415,15 +414,9 @@ begin
       begin
         Ofs := OfsTags + (F * NumTags + T) * 112;
         FTagOrigins[F * NumTags + T] := QuakeToCge(Vector3(F32(Ofs + 64), F32(Ofs + 68), F32(Ofs + 72)));
-        { The axes are where Quake's X (forward), Y (left) and Z (up) go;
-          as a matrix of CGE's axes: X stays, CGE's Y is Quake's Z, CGE's
-          Z is Quake's -Y }
         for V := 0 to 2 do
-          Axis[V] := QuakeToCge(Vector3(F32(Ofs + 76 + V * 12), F32(Ofs + 80 + V * 12), F32(Ofs + 84 + V * 12)));
-        TagMatrix.Columns[0] := Axis[0];
-        TagMatrix.Columns[1] := Axis[2];
-        TagMatrix.Columns[2] := -Axis[1];
-        FTagRotations[F * NumTags + T] := QuatFromRotationMatrix(TagMatrix);
+          Axis[V] := Vector3(F32(Ofs + 76 + V * 12), F32(Ofs + 80 + V * 12), F32(Ofs + 84 + V * 12));
+        FTagRotations[F * NumTags + T] := TagAxesRotation(Axis[0], Axis[1], Axis[2]);
       end;
     WritelnLog('QuakeMdl', 'MD3 "%s": %d tags (%s)', [FModelName, NumTags, FTagNames.CommaText]);
   end;
