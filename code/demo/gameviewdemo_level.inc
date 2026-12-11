@@ -266,3 +266,38 @@ begin
   else
     Result := nil;
 end;
+
+{ The entities the server attached to another one (svc_attachment) go to
+  the tag of its model, like the QuakeC view's; one that hangs on an
+  attached one waits for it }
+procedure TViewDemo.AttachVisuals;
+var
+  E, Holder, Last: Integer;
+  Changed: Boolean;
+begin
+  Last := Min(High(FVisuals), High(FDemo.Entities));
+  if Length(FAttachPending) <= Last then
+    SetLength(FAttachPending, Last + 1);
+  for E := 0 to Last do
+    FAttachPending[E] := (E >= 1) and (FDemo.Entities[E].AttachEnt > 0);
+  repeat
+    Changed := False;
+    for E := 1 to Last do
+      if FAttachPending[E] then
+      begin
+        Holder := FDemo.Entities[E].AttachEnt;
+        if (Holder <= Last) and FAttachPending[Holder] then
+          Continue;
+        FAttachPending[E] := False;
+        Changed := True;
+        if Holder > Last then
+          FRenderer.Hide(FVisuals[E])
+        else
+          FRenderer.Attach(FVisuals[E], FVisuals[Holder], FDemo.Entities[Holder].State.Frame,
+            FDemo.Entities[E].AttachTag - 1);
+      end;
+  until not Changed;
+  for E := 1 to Last do
+    if FAttachPending[E] then
+      FRenderer.Hide(FVisuals[E]);
+end;

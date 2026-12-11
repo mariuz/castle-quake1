@@ -135,6 +135,9 @@ begin
           Inc(Gliding);
       WritelnLog('GameViewDemo', 'Entities gliding between steps: %d', [Gliding]);
       WritelnLog('GameViewDemo', 'Entity models: %d shown, %d looked up by name', [FRenderer.Shown, FRenderer.Lookups]);
+      if FDemo.AttachMessages > 0 then
+        WritelnLog('GameViewDemo', 'Attachments: %d messages, %d entities put on a tag of another one since the start',
+          [FDemo.AttachMessages, FRenderer.Attached]);
       if (EffectParticles <> nil) and (EffectParticles.Calls > 0) then
       begin
         WritelnLog('GameViewDemo', 'Effect messages: %d (svc_pointparticles, svc_trailparticles)', [FEffectMessages]);

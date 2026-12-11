@@ -352,8 +352,9 @@ type
     { Edicts in use (the bots look through them for items) }
     function EdictCount: Integer;
     function EntityClassName(const E: Integer): String;
-    { The console's attach: the first entity of class ChildClass goes on
-      tag TagName of the first one of HolderClass, at the tag itself }
+    { The console's attach: the entity of class ChildClass nearest to the
+      first player goes on tag TagName of the nearest one of HolderClass,
+      at the tag itself }
     function AttachByClass(const ChildClass, HolderClass, TagName: String; out E, Holder, Tag: Integer): Boolean;
     function EntityOrigin(const E: Integer): TVector3;
     function EntityAngles(const E: Integer): TVector3;
@@ -2584,18 +2585,33 @@ function TQuakeQcGame.AttachByClass(const ChildClass, HolderClass, TagName: Stri
   out E, Holder, Tag: Integer): Boolean;
 var
   I, K: Integer;
+  Near: TVector3;
+  Dist, BestE, BestHolder: Single;
 begin
   E := 0;
   Holder := 0;
   Tag := 0;
+  { Of each class the one nearest to the first player }
+  Near := FProgs.FieldVector(1, FFOrigin);
+  BestE := MaxSingle;
+  BestHolder := MaxSingle;
   for I := 2 to FProgs.NumEdicts - 1 do
     if EntityVisible(I) then
     begin
-      if (Holder = 0) and SameText(EntityClassName(I), HolderClass) then
-        Holder := I
-      else
-      if (E = 0) and SameText(EntityClassName(I), ChildClass) then
+      Dist := PointsDistanceSqr(FProgs.FieldVector(I, FFOrigin), Near);
+      if SameText(EntityClassName(I), HolderClass) then
+      begin
+        if Dist < BestHolder then
+        begin
+          BestHolder := Dist;
+          Holder := I;
+        end;
+      end else
+      if SameText(EntityClassName(I), ChildClass) and (Dist < BestE) then
+      begin
+        BestE := Dist;
         E := I;
+      end;
     end;
   Result := (E > 0) and (Holder > 0);
   if not Result then

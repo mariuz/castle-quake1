@@ -207,6 +207,14 @@ type
     Statements: Int64;
   end;
 
+  { An attachment to tell a demo or a client: E on tag Tag (from 1, 0: the
+    origin) of Holder, or let go (Holder 0) }
+  TQuakeAttachChange = record
+    E, Holder, Tag: Integer;
+  end;
+  TQuakeAttachChanges = array of TQuakeAttachChange;
+  TQuakeAttachSent = array of TQuakeAttachChange;
+
   TQuakeProgs = class
   private
     FStatements: array of TProgStatement;
@@ -468,6 +476,10 @@ type
       edicts is taken as it is, like the edicts themselves }
     function AttachmentsText: String;
     function RestoreAttachments(const Text: String): Integer;
+    { The attachments that differ from Sent (what a demo or the clients
+      were told; emptied by the caller for a new level), which is brought
+      up to date }
+    function AttachmentChanges(var Sent: TQuakeAttachSent): TQuakeAttachChanges;
     { setattachment: draw E on tag TagName of Holder's model (the world
       lets it go); the tag's number from 1, 0 when the model has none }
     function SetAttachment(const E, Holder: Integer; const TagName: String): Integer;
@@ -1197,6 +1209,35 @@ begin
     FAttachEnt[E] := Holder;
     FAttachTag[E] := Tag;
     Inc(Result);
+  end;
+end;
+
+function TQuakeProgs.AttachmentChanges(var Sent: TQuakeAttachSent): TQuakeAttachChanges;
+var
+  E, Holder, Tag, N: Integer;
+begin
+  Result := nil;
+  if (Length(FAttachEnt) = 0) and (Length(Sent) = 0) then
+    Exit;
+  if Length(Sent) < MaxEdicts then
+    SetLength(Sent, MaxEdicts);
+  N := 0;
+  for E := 1 to MaxEdicts - 1 do
+  begin
+    if not Attachment(E, Holder, Tag) then
+    begin
+      Holder := 0;
+      Tag := -1;
+    end;
+    if (Sent[E].Holder <> Holder) or ((Holder <> 0) and (Sent[E].Tag <> Tag + 1)) then
+    begin
+      Sent[E].E := E;
+      Sent[E].Holder := Holder;
+      Sent[E].Tag := Tag + 1;
+      SetLength(Result, N + 1);
+      Result[N] := Sent[E];
+      Inc(N);
+    end;
   end;
 end;
 
