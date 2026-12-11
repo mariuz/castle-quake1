@@ -398,6 +398,10 @@ def check_fxmod(logs):
     result.append((m is not None and n is not None and int(n.group(1)) >= 5,
                    'an entity attached to the soldier is drawn on its tag (%s)'
                    % ('%s frames' % n.group(1) if n else 'no line')))
+    saved = re.search(r'Saved attachments: (\d+):(\d+):1', off)
+    result.append((saved is not None and m is not None and saved.groups() == m.groups()
+                   and 'Restored 1 attachments' in off,
+                   'a savegame keeps the attachment (%s)' % (saved.group(0) if saved else 'no line')))
     md3 = re.search(r'MD3 "soldier": 2 surfaces joined \((\d+) vertices, (\d+) triangles, textures (\d+) x (\d+)\)', on)
     result.append((md3 is not None and md3.groups() == ('8', '8', '24', '8') and 'no texture' not in on,
                    'the mod\'s MD3 soldier loads with its two textures side by side (%s)'

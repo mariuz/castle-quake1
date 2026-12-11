@@ -390,6 +390,10 @@ Proposals from the work on Phase 18: the limits its items were finished with, wh
   - The several skins of MD3 and IQM models, chosen by the entity's `skin`: `<model>_<n>.skin` files, or the further shaders of an MD3's surfaces.
 - [x] **Model Tags**:
   - MD3 tags (a weapon in a hand, a head on a body): read them per frame and attach an entity to another one's tag (`setattachment`, DP_GFX_QUAKE3MODELTAGS).
+- [x] **Attachments in Savegames**:
+  - What `setattachment` hung on what is kept by the VM, not in the edicts' fields: save it with a QuakeC game and forget it when another level loads.
+- [ ] **Attachments in Demos and Network Games**:
+  - A recorded demo and a network client draw an attached entity at its relative origin: send the holder and the tag with the entity (an extension of the entity update, as for alpha and scale) and attach it in the demo view.
 - [x] **Blob Shadows**:
   - A soft dark spot under monsters and items in the lightmap mode (`r_shadows`), which has no shadow maps: the decals' quad on the floor under the model.
 - [x] **Graphics Options in the Menu**:

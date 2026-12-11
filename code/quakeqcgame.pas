@@ -667,6 +667,13 @@ begin
     if Mem.Size > 0 then
       BinToHex(PChar(Mem.Memory), PChar(Hex), Mem.Size);
     D.SetStr('progs', Hex);
+    { What setattachment hung on what (not in the edicts' fields) }
+    P := FProgs.AttachmentsText;
+    if P <> '' then
+    begin
+      D.SetStr('attachments', P);
+      WritelnLog('QuakeQcGame', 'Saved attachments: %s', [P]);
+    end;
     Result := D.SaveToUrl(Url);
     if Result then
       WritelnLog('QuakeQcGame', 'Saved game to "%s" (%d edicts)', [Url, FProgs.NumEdicts]);
@@ -709,6 +716,9 @@ begin
       WritelnWarning('QuakeQcGame', 'Cannot restore the progs state from "%s"', [Url]);
       Exit;
     end;
+    N := FProgs.RestoreAttachments(D.GetStr('attachments'));
+    if N > 0 then
+      WritelnLog('QuakeQcGame', 'Restored %d attachments', [N]);
     FSkill := D.GetInt('skill', 1);
     FTime := D.GetFloat('time', 1);
     FProgs.Global(FProgs.GTime)^.F := FTime;

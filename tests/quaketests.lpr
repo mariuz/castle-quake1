@@ -387,6 +387,16 @@ begin
     Check(not Progs.Attachment(E, Holder, Tag), 'a holder that was removed holds nothing');
     Progs.SetAttachment(E, E, '');
     Check(not Progs.Attachment(E, Holder, Tag), 'an entity does not hang on itself');
+    { Into a savegame and back }
+    F := Progs.AllocEdict;
+    Progs.SetAttachment(E, F, '');
+    CheckEqualsStr(Format('%d:%d:0', [E, F]), Progs.AttachmentsText, 'the attachments as a savegame''s text');
+    CheckEquals(0, Progs.RestoreAttachments(''), 'a savegame without attachments clears them');
+    Check(not Progs.Attachment(E, Holder, Tag) and not Progs.HasAttachments, 'nothing is attached then');
+    CheckEquals(1, Progs.RestoreAttachments(Format('%d:%d:2 junk 5:5:0 0:3:1', [E, F])),
+      'the text restores the attachments it can read');
+    Check(Progs.Attachment(E, Holder, Tag) and (Holder = F) and (Tag = 1), 'with the holder and the tag');
+    Check(Progs.Load and not Progs.HasAttachments, 'loading the progs again forgets them');
   finally
     Progs.Free;
   end;

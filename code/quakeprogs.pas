@@ -463,6 +463,11 @@ type
     function Attachment(const E: Integer; out Parent, Tag: Integer): Boolean;
     { Did the progs attach anything yet? }
     function HasAttachments: Boolean;
+    { The attachments as text for a savegame ("edict:holder:tag" joined by
+      spaces, the tag from 1), and back; the text of another level's
+      edicts is taken as it is, like the edicts themselves }
+    function AttachmentsText: String;
+    function RestoreAttachments(const Text: String): Integer;
     { setattachment: draw E on tag TagName of Holder's model (the world
       lets it go); the tag's number from 1, 0 when the model has none }
     function SetAttachment(const E, Holder: Integer; const TagName: String): Integer;
@@ -852,6 +857,9 @@ begin
     FEdictFreeTime[I] := -100;
   end;
   FNumEdicts := 1;
+  { No attachments of the level before }
+  SetLength(FAttachEnt, 0);
+  SetLength(FAttachTag, 0);
 
   FGlobalNames.Clear;
   FFieldNames.Clear;
@@ -1146,6 +1154,50 @@ begin
   FEdictFreeTime[E] := Global(FGTime)^.F;
   FillChar(FEdicts[E * FEntityFields], FEntityFields * SizeOf(TProgCell), 0);
   Inc(Statistics.Removed);
+end;
+
+function TQuakeProgs.AttachmentsText: String;
+var
+  E, Holder, Tag: Integer;
+begin
+  Result := '';
+  for E := 1 to Min(FNumEdicts - 1, High(FAttachEnt)) do
+    if Attachment(E, Holder, Tag) then
+    begin
+      if Result <> '' then
+        Result := Result + ' ';
+      Result := Result + Format('%d:%d:%d', [E, Holder, Tag + 1]);
+    end;
+end;
+
+function TQuakeProgs.RestoreAttachments(const Text: String): Integer;
+var
+  Items, Parts: TStringArray;
+  I, E, Holder, Tag: Integer;
+begin
+  Result := 0;
+  SetLength(FAttachEnt, 0);
+  SetLength(FAttachTag, 0);
+  Items := Text.Split([' '], TStringSplitOptions.ExcludeEmpty);
+  for I := 0 to High(Items) do
+  begin
+    Parts := Items[I].Split([':']);
+    if Length(Parts) <> 3 then
+      Continue;
+    E := StrToIntDef(Parts[0], 0);
+    Holder := StrToIntDef(Parts[1], 0);
+    Tag := StrToIntDef(Parts[2], -1);
+    if (E <= 0) or (E >= MaxEdicts) or (Holder <= 0) or (Holder >= MaxEdicts) or (Holder = E) or (Tag < 0) then
+      Continue;
+    if Length(FAttachEnt) < MaxEdicts then
+    begin
+      SetLength(FAttachEnt, MaxEdicts);
+      SetLength(FAttachTag, MaxEdicts);
+    end;
+    FAttachEnt[E] := Holder;
+    FAttachTag[E] := Tag;
+    Inc(Result);
+  end;
 end;
 
 function TQuakeProgs.HasAttachments: Boolean;
