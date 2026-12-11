@@ -398,6 +398,23 @@ def check_fxmod(logs):
     result.append((m is not None and n is not None and int(n.group(1)) >= 5,
                    'an entity attached to the soldier is drawn on its tag (%s)'
                    % ('%s frames' % n.group(1) if n else 'no line')))
+    saved = re.search(r'Saved attachments: (\d+):(\d+):1', off)
+    result.append((saved is not None and m is not None and saved.groups() == m.groups()
+                   and 'Restored 1 attachments' in off,
+                   'a savegame keeps the attachment (%s)' % (saved.group(0) if saved else 'no line')))
+    # the attachment reaches a network client (here the host's own view)
+    # and a recorded demo as a message of its own
+    att_re = r'Attachments: (\d+) messages, (\d+) entities put on a tag of another one since the start'
+    sent = re.search(r'Attachment sent: edict (\d+) on edict (\d+), tag 0 \(1 sent\)', logs['fxnet'])
+    got = re.findall(att_re, logs['fxnet'])
+    # (drawn only when the deathmatch start happens to see the two items)
+    result.append((sent is not None and len(got) >= 1 and got[-1][0] == '1',
+                   'a network game sends the attachment and the client reads it (%s)'
+                   % ('%s messages, drawn in %s frames' % got[-1] if got else 'no line')))
+    got = re.findall(att_re, logs['fxplay'])
+    result.append((len(got) >= 1 and got[-1][0] == '1' and int(got[-1][1]) >= 3,
+                   'a demo recorded in QuakeC mode plays the attachment (%s)'
+                   % ('%s messages, %s frames' % got[-1] if got else 'no line')))
     md3 = re.search(r'MD3 "soldier": 2 surfaces joined \((\d+) vertices, (\d+) triangles, textures (\d+) x (\d+)\)', on)
     result.append((md3 is not None and md3.groups() == ('8', '8', '24', '8') and 'no texture' not in on,
                    'the mod\'s MD3 soldier loads with its two textures side by side (%s)'

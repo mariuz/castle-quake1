@@ -84,6 +84,7 @@ type
     { Touch controls of a network game }
     FTouch: TQuakeTouchControls;
     FVisuals: array of TDemoVisual;
+    FAttachPending: array of Boolean;
     FStaticVisuals: array of TDemoVisual;
     { Draws the entities (shared with the QuakeC view) }
     FRenderer: TEntityRenderer;
@@ -205,6 +206,7 @@ type
     procedure HandleCdTrack(const Track, LoopTrack: Integer);
     procedure HandleIntermission;
     procedure ShowVisual(var V: TDemoVisual; const State: TDemoEntityState; const Dt: Single);
+    procedure AttachVisuals;
     { Draw only the entities and brush models in the camera's PVS }
     procedure CullVisuals;
     procedure UpdateWeapon(const Reader: TQuakeDemoReader; var Weapon: TDemoVisual; const Holder: TCastleTransform);
@@ -919,6 +921,8 @@ begin
     end else
       FRenderer.Hide(FVisuals[I]);
   FRenderer.FinishSubmodels;
+  if FDemo.AttachMessages > 0 then
+    AttachVisuals;
 
   { Static entities (torches, decorations) }
   if Length(FStaticVisuals) < Length(FDemo.Statics) then

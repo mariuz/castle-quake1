@@ -29,6 +29,9 @@ type
     FEffectsSent: Integer;
     FOut: TQuakeNetMessage;
     FLastFrags: array[1..MaxQcClients] of Integer;
+    { The attachments the clients were told (svc_attachment) }
+    FAttachSent: TQuakeAttachSent;
+    FAttachSends: Integer;
     FPlayersJoined: Integer;  { -spawnspot: the players that connected so far }
     { A spectator's buttons of its last input (fire: the next player) }
     FSpectatorButtons: array[1..MaxNetClients] of Byte;
@@ -304,6 +307,8 @@ var
 begin
   SetLength(FBaselines, 0);
   SetLength(FBaselines, FGame.Progs.NumEdicts);
+  { A new level: no client knows an attachment }
+  SetLength(FAttachSent, 0);
   Count := 0;
   for E := 1 to FGame.Progs.NumEdicts - 1 do
     if (E > FGame.MaxClients) and FGame.EntityVisible(E) then
@@ -572,6 +577,10 @@ begin
   for I := 1 to High(FBaselines) do
     if FBaselines[I].ModelIndex > 0 then
       Msg.SpawnBaseline(I, FBaselines[I]);
+  { What hangs on what by now (setattachment) }
+  for I := 1 to High(FAttachSent) do
+    if FAttachSent[I].Holder > 0 then
+      Msg.Attachment(I, FAttachSent[I].Holder, FAttachSent[I].Tag);
   Msg.UpdateStat(STAT_TOTALSECRETS, FGame.TotalSecrets);
   Msg.UpdateStat(STAT_TOTALMONSTERS, FGame.TotalMonsters);
   Msg.UpdateStat(STAT_SECRETS, FGame.FoundSecrets);
@@ -757,7 +766,7 @@ end;
 procedure TQuakeServer.WriteEntities(const Msg: TQuakeNetMessage; const ClientEdict: Integer;
   const SeeAll: Boolean);
 var
-  E: Integer;
+  E, Seen, Holder, Tag, Depth: Integer;
   State, Baseline: TNetEntityState;
   AllVisible: Boolean;
   Mins, Maxs: TVector3;
@@ -773,7 +782,16 @@ begin
       Continue;
     if not FGame.EntityVisible(E) then
       Continue;
-    if (E <> ClientEdict) and not AllVisible and FGame.EntityBox(E, Mins, Maxs) and
+    { An attached entity is where its holder is (its own origin is
+      relative to the tag) }
+    Seen := E;
+    Depth := 0;
+    while FGame.Progs.Attachment(Seen, Holder, Tag) and (Depth < 4) do
+    begin
+      Seen := Holder;
+      Inc(Depth);
+    end;
+    if (E <> ClientEdict) and (Seen <> ClientEdict) and not AllVisible and FGame.EntityBox(Seen, Mins, Maxs) and
        not FGame.Bsp.BoxInPvs(Mins - Vector3(1, 1, 1), Maxs + Vector3(1, 1, 1), FPvs) then
     begin
       Inc(FStatCulled);
@@ -800,7 +818,20 @@ procedure TQuakeServer.SendFrames;
 var
   C, E, I, O: Integer;
   Chunks: specialize TList<TNetBytes>;
+  Changes: TQuakeAttachChanges;
 begin
+  { Attachments that changed (setattachment), to every client }
+  Changes := FGame.Progs.AttachmentChanges(FAttachSent);
+  for I := 0 to High(Changes) do
+  begin
+    for O := 1 to MaxNetClients do
+      if FNet.ClientActive(O) then
+        FReliable[O].Attachment(Changes[I].E, Changes[I].Holder, Changes[I].Tag);
+    Inc(FAttachSends);
+    WritelnLog('QuakeServer', 'Attachment sent: edict %d on edict %d, tag %d (%d sent)',
+      [Changes[I].E, Changes[I].Holder, Changes[I].Tag, FAttachSends]);
+  end;
+
   { Frags that changed }
   for E := 1 to FGame.MaxClients do
     if FGame.ClientActive(E) and (FGame.PlayerFrags(E) <> FLastFrags[E]) then
@@ -969,6 +1000,21 @@ begin
     else
       V := FGame.TeamPlay;
     Result := Format('%s %s', [Cmd, FormatFloat('0.##', V, Fmt)]);
+  end else
+  if Cmd = 'attach' then
+  begin
+    { attach <class> <class> [tag]: what a mod's setattachment does, by
+      hand; the clients are told with the next frame }
+    if Length(Parts) < 3 then
+      Exit('Usage: attach <class> <class> [tag]');
+    Arg := '';
+    if Length(Parts) > 3 then
+      Arg := Parts[3];
+    if FGame.AttachByClass(Parts[1], Parts[2], Arg, E, C, N) then
+      Result := Format('Attached %s (edict %d) to %s (edict %d), tag "%s" (%d)', [Parts[1], E, Parts[2], C, Arg, N])
+    else
+      Result := Format('No %s and %s to attach', [Parts[1], Parts[2]]);
+    WritelnLog('QuakeServer', '%s', [Result]);
   end else
   if Cmd = 'effect' then
   begin

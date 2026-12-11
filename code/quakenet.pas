@@ -189,6 +189,8 @@ type
     procedure LightStyle(const Index: Integer; const Pattern: String);
     { FitzQuake's svc_fog (density and color 0..1) and svc_skybox: protocol 666 }
     procedure Fog(const Density: Single; const Color: TVector3);
+    { This engine's svc_attachment (63) }
+    procedure Attachment(const Entity, Holder, Tag: Integer);
     procedure Skybox(const Name: String);
     procedure SpawnStatic(const ModelIndex, Frame, Skin: Integer; const Origin, Angles: TVector3);
     procedure UpdateStat(const Stat: Integer; const Value: LongInt);
@@ -996,6 +998,15 @@ begin
   WriteByte(EnsureRange(Round(Color.Y * 255), 0, 255));
   WriteByte(EnsureRange(Round(Color.Z * 255), 0, 255));
   WriteShort(0); { fade time }
+end;
+
+procedure TQuakeNetMessage.Attachment(const Entity, Holder, Tag: Integer);
+begin
+  BeginMessage;
+  WriteByte(63); { svc_attachment }
+  WriteShort(Entity);
+  WriteShort(Holder);
+  WriteByte(EnsureRange(Tag, 0, 255));
 end;
 
 procedure TQuakeNetMessage.Skybox(const Name: String);

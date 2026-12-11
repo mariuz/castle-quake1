@@ -400,16 +400,18 @@ SCENARIOS = [
                                'W:1,X,W:0.2,S,W:0.6,CMD:effect TE_TELEPORT,W:0.2,S,CMD:r_coloreddlights,Q'], 0),
                        ('fxoff', ['-game', '{out}/fxmod', '--autotest', 'qc:e1m1', '{out}/fxoff', '--demo',
                                   'W:0.5,CMD:r_effectinfo 0,W:0.5,X,W:0.2,S,' +
-                                  'W:2,CMD:attach item_shells monster_army tag_weapon,W:1,Z,Q'], 0),
+                                  'W:2,CMD:attach item_shells monster_army tag_weapon,W:1,O:tagtest,W:0.5,L:tagtest,W:1,Z,Q'], 0),
                        # the same in a network game: the host's own view
                        ('fxnet', ['-game', '{out}/fxmod', '--autotest', 'host:e1m1', '{out}/fxnet', '--demo',
-                                  'W:4,X,W:0.3,CMD:effect TE_TELEPORT,W:0.3,S,Q', '-port', '26014',
+                                  'W:4,X,W:0.3,CMD:effect TE_TELEPORT,W:0.3,' +
+                                  'CMD:attach item_shells item_health,W:1.5,S,Q', '-port', '26014',
                                   '-netloopback'], 0),
                        # QuakeC mode records the effect into a demo, which plays it
                        ('fxrec', ['-game', '{out}/fxmod', '--autotest', 'qc:e1m1', '{out}/fxrec', '--demo',
-                                  'W:0.5,R:fxdemo,W:0.5,CMD:effect TE_TELEPORT,W:4,R,Q'], 0),
+                                  'W:0.5,R:fxdemo,W:0.5,CMD:effect TE_TELEPORT,W:1,' +
+                                  'CMD:attach item_shells monster_army tag_weapon,W:3,R,Q'], 0),
                        ('fxplay', ['-game', '{out}/fxmod', '--autotest', 'castle-config:/fxdemo.dem', '{out}/fxplay',
-                                   '--demo', 'W:3,S,Q'], 0)],
+                                   '--demo', 'W:5.5,S,Q'], 0)],
              check_fxmod, [], prepare=prepare_fxmod, dark=('fxnet',)),
     Scenario('exttex', [('tex', ['-game', '{out}/texmod', '--autotest', 'e1m1', '{out}/tex', '--demo', 'W:0.5,S,Q'], 0)],
              check_exttex, [], prepare=prepare_exttex, frame_checks=frames_exttex),

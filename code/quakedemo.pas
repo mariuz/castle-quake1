@@ -86,6 +86,10 @@ const
   svc_trailparticles = 60;
   svc_pointparticles = 61;
   svc_pointparticles1 = 62;
+  { This engine's: an entity drawn on a tag of another one's model
+    (setattachment). Entity, holder (0 lets it go), tag from 1 (0: the
+    holder's origin). }
+  svc_attachment = 63;
 
   { Entity update bits }
   U_MOREBITS = 1;
@@ -228,6 +232,9 @@ type
     ForceLink: Boolean;
     { The state shown now (interpolated) }
     State: TDemoEntityState;
+    { svc_attachment: the entity this one is drawn on (0: none) and the
+      tag of its model from 1 (0: its origin) }
+    AttachEnt, AttachTag: Integer;
   end;
 
   TDemoClientData = record
@@ -341,6 +348,8 @@ type
     OnTempEntity: TDemoTempEntityEvent;
     OnParticle: TDemoParticleEvent;
     OnEffect: TDemoEffectEvent;
+    { svc_attachment messages read since the level began }
+    AttachMessages: Integer;
     OnPrint, OnCenterPrint, OnFinale: TDemoTextEvent;
     OnDamage: TDemoDamageEvent;
     OnLightStyle: TDemoLightStyleEvent;
@@ -457,6 +466,9 @@ type
     { svc_pointparticles / svc_trailparticles (a demo with them plays in
       this engine and in DarkPlaces) }
     procedure WritePointParticles(const Num: Integer; const Org, Vel: TVector3; const Count: Integer);
+    { svc_attachment (this engine's): Entity is drawn on tag Tag (from 1,
+      0: the origin) of Holder's model; Holder 0 lets it go }
+    procedure WriteAttachment(const Entity, Holder, Tag: Integer);
     procedure WriteTrailParticles(const Num, Entity: Integer; const Start, Stop: TVector3);
     procedure WriteDamage(const Armor, Blood: Integer; const From: TVector3);
     procedure WriteKilledMonster;
@@ -589,6 +601,7 @@ var
   I: Integer;
 begin
   { CL_ClearState }
+  AttachMessages := 0;
   for I := 0 to High(Entities) do
     Entities[I] := Default(TDemoEntity);
   SkyboxName := '';
@@ -1286,6 +1299,19 @@ begin
           Count := ReadShort;
           if Assigned(OnEffect) then
             OnEffect(False, Color, Pos, Dir, Count);
+        end;
+      svc_attachment:
+        begin
+          Count := ReadShort;
+          Color := ReadShort;
+          I := ReadByte;
+          if (Count > 0) and (Count < Length(Entities)) and (Color >= 0) and (Color < Length(Entities)) and
+             (Color <> Count) then
+          begin
+            Entities[Count].AttachEnt := Color;
+            Entities[Count].AttachTag := I;
+            Inc(AttachMessages);
+          end;
         end;
       svc_pointparticles1:
         begin
@@ -2117,6 +2143,16 @@ begin
   WriteVector(Org);
   WriteVector(Vel);
   WriteShort(EnsureRange(Count, 0, 32767));
+end;
+
+procedure TQuakeDemoWriter.WriteAttachment(const Entity, Holder, Tag: Integer);
+begin
+  if FCur = nil then
+    Exit;
+  WriteByte(svc_attachment);
+  WriteShort(Entity);
+  WriteShort(Holder);
+  WriteByte(EnsureRange(Tag, 0, 255));
 end;
 
 procedure TQuakeDemoWriter.WriteTrailParticles(const Num, Entity: Integer; const Start, Stop: TVector3);

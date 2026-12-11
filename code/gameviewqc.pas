@@ -81,6 +81,8 @@ type
     FQuitRequested: Boolean;
     { Demo recording }
     FRecorder: TQuakeDemoWriter;
+    { The attachments written to the demo being recorded }
+    FAttachRecorded: TQuakeAttachSent;
     FRecordUrl: String;
     procedure ClearLevel;
     function LoadLevel(const AMapName: String; const KeepParms: Boolean): Boolean;
@@ -521,6 +523,7 @@ begin
     FGame.TotalSecrets, MapNeedsLargeCoords(FGame.Bsp));
   HasFog := WorldspawnFog(FGame.Bsp, FogDensity, FogColor);
   FRecorder.SetLevelEnvironment(WorldspawnSky(FGame.Bsp), HasFog, FogDensity, FogColor);
+  SetLength(FAttachRecorded, 0);
 end;
 
 procedure TViewQc.RecordFrame(const Yaw, Pitch: Single);
@@ -528,6 +531,7 @@ var
   CD: TDemoClientData;
   St: TDemoEntityState;
   E: Integer;
+  Changes: TQuakeAttachChanges;
 begin
   if FRecorder = nil then
     Exit;
@@ -550,6 +554,10 @@ begin
   CD.Cells := FGame.PlayerAmmo(4);
   CD.ActiveWeapon := Integer(FGame.PlayerWeapon);
   FRecorder.WriteClientData(CD);
+  { What setattachment hung on what since the last frame }
+  Changes := FGame.Progs.AttachmentChanges(FAttachRecorded);
+  for E := 0 to High(Changes) do
+    FRecorder.WriteAttachment(Changes[E].E, Changes[E].Holder, Changes[E].Tag);
   for E := 1 to FGame.Progs.NumEdicts - 1 do
     if FGame.EntityVisible(E) then
     begin

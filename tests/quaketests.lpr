@@ -227,6 +227,8 @@ procedure TestProgsExtensions;
 var
   Progs: TQuakeProgs;
   E, F, Holder, Tag: Integer;
+  Sent: TQuakeAttachSent;
+  Changes: TQuakeAttachChanges;
 
   procedure SetS(const N: Integer; const S: String);
   begin
@@ -387,6 +389,30 @@ begin
     Check(not Progs.Attachment(E, Holder, Tag), 'a holder that was removed holds nothing');
     Progs.SetAttachment(E, E, '');
     Check(not Progs.Attachment(E, Holder, Tag), 'an entity does not hang on itself');
+    { Into a savegame and back }
+    F := Progs.AllocEdict;
+    Progs.SetAttachment(E, F, '');
+    CheckEqualsStr(Format('%d:%d:0', [E, F]), Progs.AttachmentsText, 'the attachments as a savegame''s text');
+    CheckEquals(0, Progs.RestoreAttachments(''), 'a savegame without attachments clears them');
+    Check(not Progs.Attachment(E, Holder, Tag) and not Progs.HasAttachments, 'nothing is attached then');
+    CheckEquals(1, Progs.RestoreAttachments(Format('%d:%d:2 junk 5:5:0 0:3:1', [E, F])),
+      'the text restores the attachments it can read');
+    Check(Progs.Attachment(E, Holder, Tag) and (Holder = F) and (Tag = 1), 'with the holder and the tag');
+    { What a demo or the clients are told: the changes since the last time }
+    SetLength(Sent, 0);
+    Changes := Progs.AttachmentChanges(Sent);
+    Check((Length(Changes) = 1) and (Changes[0].E = E) and (Changes[0].Holder = F) and (Changes[0].Tag = 2),
+      'a new attachment is a change to tell');
+    CheckEquals(0, Length(Progs.AttachmentChanges(Sent)), 'once');
+    Progs.SetAttachment(E, 0, '');
+    Changes := Progs.AttachmentChanges(Sent);
+    Check((Length(Changes) = 1) and (Changes[0].E = E) and (Changes[0].Holder = 0), 'letting go is one too');
+    Progs.SetAttachment(E, F, '');
+    Progs.AttachmentChanges(Sent);
+    Progs.FreeEdict(F);
+    Changes := Progs.AttachmentChanges(Sent);
+    Check((Length(Changes) = 1) and (Changes[0].Holder = 0), 'and so is the holder being removed');
+    Check(Progs.Load and not Progs.HasAttachments, 'loading the progs again forgets them');
   finally
     Progs.Free;
   end;
@@ -1909,6 +1935,17 @@ begin
         W.WritePointParticles(7, Vector3(100, -200.5, 64), Vector3(0, 0, 120), 12);
       if I = 8 then
         W.WriteTrailParticles(3, 9, Vector3(10, 20, 30), Vector3(40, 50, 60.25));
+      { svc_attachment: entity 7 on tag 2 of entity 1, then let go; one
+        that names itself or an entity out of range is not taken }
+      if I = 6 then
+      begin
+        W.WriteAttachment(7, 1, 2);
+        W.WriteAttachment(9, 1, 0);
+        W.WriteAttachment(8, 8, 1);
+        W.WriteAttachment(8, 30000, 1);
+      end;
+      if I = 12 then
+        W.WriteAttachment(9, 0, 0);
       W.EndFrame(TVector3.Zero);
     end;
     Url := TempUrl('quaketests_fx.dem');
@@ -1922,6 +1959,10 @@ begin
     CheckEquals(3, L.LastEffectNum, 'the trail''s effect number');
     CheckVector(Vector3(10, 20, 30), L.LastEffectA, 0.01, 'its start');
     CheckVector(Vector3(40, 50, 60.25), L.LastEffectB, 0.13, 'its end');
+    CheckEquals(3, R.AttachMessages, 'the attachment messages that can be taken');
+    Check((R.Entities[7].AttachEnt = 1) and (R.Entities[7].AttachTag = 2), 'an entity on a tag of another one');
+    CheckEquals(0, R.Entities[9].AttachEnt, 'and one that was let go again');
+    CheckEquals(0, R.Entities[8].AttachEnt, 'not on itself');
   finally
     L.Free;
     R.Free;
